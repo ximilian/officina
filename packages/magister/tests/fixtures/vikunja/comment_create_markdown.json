@@ -1,0 +1,27 @@
+{
+  "request": {
+    "method": "PUT",
+    "path": "/tasks/6/comments",
+    "body": {
+      "comment": "/magister approve\n\n**bold** and `code`\n\n- item\n\n[magister gate=task_approval session=HORT-6 n=1]"
+    }
+  },
+  "response": {
+    "status": 201,
+    "content_type": "application/json",
+    "body": {
+      "id": 1,
+      "comment": "/magister approve\n\n**bold** and `code`\n\n- item\n\n[magister gate=task_approval session=HORT-6 n=1]",
+      "author": {
+        "id": 2,
+        "name": "",
+        "username": "magister",
+        "created": "2026-12-22T17:47:25Z",
+        "updated": "2026-12-22T17:47:25Z"
+      },
+      "reactions": null,
+      "created": "2026-12-22T19:14:19.740849968Z",
+      "updated": "2026-12-22T19:14:19.740852272Z"
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/projects/2/views/12/tasks",
+    "body": null
+  },
+  "response": {
+    "status": 401,
+    "content_type": "application/json",
+    "body": {
+      "code": 11,
+      "message": "missing, malformed, expired or otherwise invalid token provided"
+    }
+  }
+}

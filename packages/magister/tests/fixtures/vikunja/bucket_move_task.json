@@ -1,0 +1,139 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/projects/2/views/12/buckets/8/tasks",
+    "body": {
+      "task_id": 6
+    }
+  },
+  "response": {
+    "status": 200,
+    "content_type": "application/json",
+    "body": {
+      "bucket_id": 8,
+      "bucket": {
+        "id": 8,
+        "title": "Triaged",
+        "project_view_id": 12,
+        "limit": 0,
+        "count": 1,
+        "position": 200,
+        "created": "2026-12-22T17:29:33Z",
+        "updated": "2026-12-22T17:30:23Z",
+        "created_by": null
+      },
+      "task_id": 6,
+      "project_view_id": 12,
+      "task": {
+        "id": 6,
+        "title": "magister-test: story A",
+        "description": "<p>HTML story A</p><h2>Acceptance criteria</h2><ul><li><p>crit A1</p></li></ul>",
+        "project_id": 2,
+        "done": false,
+        "done_at": "0001-01-01T00:00:00Z",
+        "due_date": "0001-01-01T00:00:00Z",
+        "reminders": null,
+        "repeat_after": 0,
+        "repeat_mode": 0,
+        "priority": 0,
+        "start_date": "0001-01-01T00:00:00Z",
+        "end_date": "0001-01-01T00:00:00Z",
+        "assignees": null,
+        "labels": null,
+        "hex_color": "",
+        "percent_done": 0,
+        "identifier": "#6",
+        "index": 6,
+        "related_tasks": {
+          "blocking": [
+            {
+              "id": 7,
+              "title": "magister-test: story B",
+              "description": "",
+              "project_id": 2,
+              "done": false,
+              "done_at": "0001-01-01T00:00:00Z",
+              "due_date": "0001-01-01T00:00:00Z",
+              "reminders": null,
+              "repeat_after": 0,
+              "repeat_mode": 0,
+              "priority": 0,
+              "start_date": "0001-01-01T00:00:00Z",
+              "end_date": "0001-01-01T00:00:00Z",
+              "assignees": null,
+              "labels": null,
+              "hex_color": "",
+              "percent_done": 0,
+              "identifier": "",
+              "index": 7,
+              "related_tasks": null,
+              "attachments": null,
+              "cover_image_attachment_id": 0,
+              "is_favorite": false,
+              "created": "2026-12-22T19:12:45Z",
+              "updated": "2026-12-22T19:12:51Z",
+              "bucket_id": 0,
+              "position": 0,
+              "reactions": null,
+              "created_by": null
+            }
+          ],
+          "parenttask": [
+            {
+              "id": 5,
+              "title": "magister-test: parent",
+              "description": "## Acceptance criteria\n\n- markdown item one\n- **bold** item two\n",
+              "project_id": 2,
+              "done": false,
+              "done_at": "0001-01-01T00:00:00Z",
+              "due_date": "0001-01-01T00:00:00Z",
+              "reminders": null,
+              "repeat_after": 0,
+              "repeat_mode": 0,
+              "priority": 0,
+              "start_date": "0001-01-01T00:00:00Z",
+              "end_date": "0001-01-01T00:00:00Z",
+              "assignees": null,
+              "labels": null,
+              "hex_color": "",
+              "percent_done": 0,
+              "identifier": "",
+              "index": 5,
+              "related_tasks": null,
+              "attachments": null,
+              "cover_image_attachment_id": 0,
+              "is_favorite": false,
+              "created": "2026-12-22T19:12:34Z",
+              "updated": "2026-12-22T19:12:50Z",
+              "bucket_id": 0,
+              "position": 0,
+              "reactions": null,
+              "created_by": null
+            }
+          ]
+        },
+        "attachments": null,
+        "cover_image_attachment_id": 0,
+        "is_favorite": false,
+        "subscription": {
+          "id": 6,
+          "entity": "task",
+          "entity_id": 6,
+          "created": "2026-12-22T19:12:44Z"
+        },
+        "created": "2026-12-22T19:12:44Z",
+        "updated": "2026-12-22T19:12:44Z",
+        "bucket_id": 0,
+        "position": 0,
+        "reactions": null,
+        "created_by": {
+          "id": 2,
+          "name": "",
+          "username": "magister",
+          "created": "2026-12-22T17:47:25Z",
+          "updated": "2026-12-22T17:47:25Z"
+        }
+      }
+    }
+  }
+}

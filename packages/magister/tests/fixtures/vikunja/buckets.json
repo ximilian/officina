@@ -1,0 +1,149 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/projects/2/views/12/buckets",
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "content_type": "application/json",
+    "body": [
+      {
+        "id": 7,
+        "title": "Untriaged",
+        "project_view_id": 12,
+        "limit": 0,
+        "count": 0,
+        "position": 100,
+        "created": "2026-12-22T17:29:33Z",
+        "updated": "2026-12-22T17:30:16Z",
+        "created_by": {
+          "id": 1,
+          "name": "",
+          "username": "ximilian",
+          "created": "2026-12-22T17:29:10Z",
+          "updated": "2026-12-22T17:47:04Z"
+        }
+      },
+      {
+        "id": 8,
+        "title": "Triaged",
+        "project_view_id": 12,
+        "limit": 0,
+        "count": 0,
+        "position": 200,
+        "created": "2026-12-22T17:29:33Z",
+        "updated": "2026-12-22T17:30:23Z",
+        "created_by": {
+          "id": 1,
+          "name": "",
+          "username": "ximilian",
+          "created": "2026-12-22T17:29:10Z",
+          "updated": "2026-12-22T17:47:04Z"
+        }
+      },
+      {
+        "id": 14,
+        "title": "BLOCKED",
+        "project_view_id": 12,
+        "limit": 0,
+        "count": 0,
+        "position": 327780,
+        "created": "2026-12-22T17:32:03Z",
+        "updated": "2026-12-22T17:32:13Z",
+        "created_by": {
+          "id": 1,
+          "name": "",
+          "username": "ximilian",
+          "created": "2026-12-22T17:29:10Z",
+          "updated": "2026-12-22T17:47:04Z"
+        }
+      },
+      {
+        "id": 10,
+        "title": "In Progress",
+        "project_view_id": 12,
+        "limit": 0,
+        "count": 0,
+        "position": 655360,
+        "created": "2026-12-22T17:30:59Z",
+        "updated": "2026-12-22T17:30:59Z",
+        "created_by": {
+          "id": 1,
+          "name": "",
+          "username": "ximilian",
+          "created": "2026-12-22T17:29:10Z",
+          "updated": "2026-12-22T17:47:04Z"
+        }
+      },
+      {
+        "id": 13,
+        "title": "In Review",
+        "project_view_id": 12,
+        "limit": 0,
+        "count": 0,
+        "position": 671744,
+        "created": "2026-12-22T17:31:49Z",
+        "updated": "2026-12-22T17:32:06Z",
+        "created_by": {
+          "id": 1,
+          "name": "",
+          "username": "ximilian",
+          "created": "2026-12-22T17:29:10Z",
+          "updated": "2026-12-22T17:47:04Z"
+        }
+      },
+      {
+        "id": 12,
+        "title": "To Be Deployed",
+        "project_view_id": 12,
+        "limit": 0,
+        "count": 0,
+        "position": 688128,
+        "created": "2026-12-22T17:31:38Z",
+        "updated": "2026-12-22T17:31:44Z",
+        "created_by": {
+          "id": 1,
+          "name": "",
+          "username": "ximilian",
+          "created": "2026-12-22T17:29:10Z",
+          "updated": "2026-12-22T17:47:04Z"
+        }
+      },
+      {
+        "id": 11,
+        "title": "Rejected",
+        "project_view_id": 12,
+        "limit": 0,
+        "count": 0,
+        "position": 720896,
+        "created": "2026-12-22T17:31:18Z",
+        "updated": "2026-12-22T17:31:18Z",
+        "created_by": {
+          "id": 1,
+          "name": "",
+          "username": "ximilian",
+          "created": "2026-12-22T17:29:10Z",
+          "updated": "2026-12-22T17:47:04Z"
+        }
+      },
+      {
+        "id": 9,
+        "title": "Done",
+        "project_view_id": 12,
+        "limit": 0,
+        "count": 0,
+        "position": 851968,
+        "created": "2026-12-22T17:29:33Z",
+        "updated": "2026-12-22T17:31:42Z",
+        "created_by": {
+          "id": 1,
+          "name": "",
+          "username": "ximilian",
+          "created": "2026-12-22T17:29:10Z",
+          "updated": "2026-12-22T17:47:04Z"
+        }
+      }
+    ]
+  }
+}
