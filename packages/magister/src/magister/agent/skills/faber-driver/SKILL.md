@@ -1,0 +1,44 @@
+---
+name: faber-driver
+description: How Magister starts and drives a Faber session in the Workshop sandbox and reacts to each stop (gate, blocked, environment, aborted, finished). Use for `run`, `approve`, `reject`, `abort`, `retry`, `resume`, `replan` and `diagnose` requests.
+---
+
+# Driving Faber
+
+Faber runs inside the sandbox; Magister's tools call it with `workshop exec` and its headless
+JSON protocol. You never build command lines: each tool runs one fixed command.
+
+| Tool | Sandbox command |
+| --- | --- |
+| `start_session` | `faber run -s <id> --objective-file .magister/<id>/objective.md --non-interactive` |
+| `decide_plan` | `faber run -s <id> --decision <action> --gate task_approval [--feedback-file F]` |
+| `resume_blocked` | `faber run -s <id> --decision <action> --gate blocked --task <task> [--feedback-file F]` |
+| `finalize_integration` | `faber run -s <id> --decision approve --gate integration`, then push/PR/gc |
+| `diagnose` | `faber doctor -s <id> --export --json` |
+
+Exit codes the tools map for you (stdout is always one status JSON):
+
+| Exit | `stop` | Next step |
+| --- | --- | --- |
+| 0 | `finished` | `finalize_integration` (it resumes where it stopped) |
+| 10 | `gate` | `task_approval` → plan-auditor skill; `integration` → `finalize_integration`; `merge_conflict` / `verification` → tell the thread it needs an interactive run in the sandbox |
+| 11 | `blocked` | `diagnose`; wait for an approver's `retry` / `resume` / `replan` / `abort` |
+| 12 | `environment` | `diagnose`; the environment must be fixed, then an approver sends `resume` |
+| 13 | `aborted` | acknowledge |
+| 1 / 2 | error | the tool returns `ERROR:`; relay it in one line, do not retry automatically |
+
+## Blocked tasks
+
+`session_status` lists blocked tasks with their `allowed_actions`. Map the human's words:
+
+- "retry", "try again" → `retry` (their guidance is passed through verbatim).
+- "resume", "continue", "env fixed" → `resume`.
+- "replan" → `replan` (Faber revises the plan; it comes back to plan approval).
+- "abort" / "cancel" → `abort_session`.
+
+If several tasks are blocked and the message does not name one, ask which.
+
+## Restart
+
+`run <ticket> --restart` → `start_session(ticket, restart=True)`. The tool only allows it for
+aborted or failed sessions.
