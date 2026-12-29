@@ -1,0 +1,57 @@
+[project]
+name = "officina-faber"
+version = "0.2.0"
+description = "Deterministic, config-driven SDLC AI pipeline."
+readme = "README.md"
+authors = [
+    { name = "Luca Marchetti", email = "luca.marchetti@canonical.com" }
+]
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE"]
+keywords = ["sdlc", "ai", "langgraph", "tdd", "cli"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Software Development",
+    "Typing :: Typed",
+]
+requires-python = ">=3.14"
+dependencies = [
+    "langchain-core>=1.6.6",
+    "langchain-openai>=1.6.7",
+    "langgraph>=1.2.13",
+    "langgraph-checkpoint-sqlite>=3.1.1",
+    "libcst>=1.9.0",
+    "officina-pacta",
+    "pydantic>=2.7",
+    "pyyaml>=6.0.3",
+    "questionary>=2.1.1",
+    "rich>=15.0.0",
+    "typer>=0.27.2",
+]
+
+[project.urls]
+Homepage = "https://github.com/ximilian/officina"
+Issues = "https://github.com/ximilian/officina/issues"
+Changelog = "https://github.com/ximilian/officina/blob/main/CHANGELOG.md"
+
+[project.scripts]
+faber = "faber.cli:app"
+
+[project.optional-dependencies]
+copilot = [
+    "github-copilot-sdk>=1.0.20",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.15,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.uv.sources]
+officina-pacta = { workspace = true }
+
+[tool.uv.build-backend]
+module-name = "faber"
