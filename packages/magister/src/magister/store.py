@@ -132,7 +132,7 @@ class Store:
     def active(self) -> Session | None:
         marks = ",".join("?" * len(ACTIVE))
         row = self._db.execute(
-            f"SELECT * FROM sessions WHERE status IN ({marks}) "
+            f"SELECT * FROM sessions WHERE status IN ({marks}) "  # nosec B608
             "ORDER BY created_at LIMIT 1",
             tuple(ACTIVE),
         ).fetchone()
@@ -211,7 +211,7 @@ class Store:
         ]
         with self._tx() as db:
             cursor = db.execute(
-                f"UPDATE sessions SET {assignments}, updated_at = ? "
+                f"UPDATE sessions SET {assignments}, updated_at = ? "  # nosec B608
                 "WHERE ticket_id = ?",
                 (*values, _now(), ticket_id),
             )

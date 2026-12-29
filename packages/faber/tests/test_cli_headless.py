@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -352,7 +353,8 @@ def test_several_blocked_tasks_need_task(
     before = (_checkpoint(headless, "hl"), _child_checkpoints(headless, "hl"))
     result = _decide("abort", "hl", "--gate", "blocked")
     assert result.exit_code == 2
-    assert "pass --task" in result.output
+    plain = re.sub(r"\x1b\[[0-9;]*m", "", result.output)
+    assert "pass --task" in plain
     assert (
         _checkpoint(headless, "hl"),
         _child_checkpoints(headless, "hl"),
