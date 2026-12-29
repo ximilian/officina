@@ -1,0 +1,23 @@
+{
+  "base_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "comments": [
+    {
+      "author": "alice",
+      "body": "Handle empty invoice lists without IndexError.",
+      "comment_id": "c1",
+      "diff_hunk": "@@ -38,6 +38,10 @@",
+      "line": 42,
+      "path": "src/billing/export.py"
+    },
+    {
+      "author": "alice",
+      "body": "Pin the csv dependency.",
+      "comment_id": "c2",
+      "diff_hunk": "",
+      "line": null,
+      "path": "pyproject.toml"
+    }
+  ],
+  "pr_url": "https://forge.example/acme/billing/pulls/7",
+  "schema_version": 1
+}

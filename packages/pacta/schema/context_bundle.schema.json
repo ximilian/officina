@@ -1,0 +1,80 @@
+{
+  "$defs": {
+    "JsonValue": {}
+  },
+  "additionalProperties": false,
+  "description": "What Faber built, kept after `faber gc` for review fixes.",
+  "properties": {
+    "architecture_doc": {
+      "default": "",
+      "maxLength": 262144,
+      "title": "Architecture Doc",
+      "type": "string"
+    },
+    "architecture_plan": {
+      "additionalProperties": {
+        "$ref": "#/$defs/JsonValue"
+      },
+      "title": "Architecture Plan",
+      "type": "object"
+    },
+    "objective": {
+      "maxLength": 65536,
+      "title": "Objective",
+      "type": "string"
+    },
+    "pr_branch": {
+      "maxLength": 200,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*(?:[./][A-Za-z0-9][A-Za-z0-9_-]*)*$",
+      "title": "Pr Branch",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": 1,
+      "default": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "session_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+      "title": "Session Id",
+      "type": "string"
+    },
+    "test_plans": {
+      "anyOf": [
+        {
+          "items": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "type": "array"
+        },
+        {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "type": "object"
+        }
+      ],
+      "title": "Test Plans"
+    },
+    "ticket_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$",
+      "title": "Ticket Id",
+      "type": "string"
+    },
+    "verified_commit": {
+      "pattern": "^[0-9a-f]{40}$",
+      "title": "Verified Commit",
+      "type": "string"
+    }
+  },
+  "required": [
+    "ticket_id",
+    "session_id",
+    "pr_branch",
+    "verified_commit",
+    "objective"
+  ],
+  "title": "ContextBundle",
+  "type": "object"
+}

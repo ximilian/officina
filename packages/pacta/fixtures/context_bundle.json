@@ -1,0 +1,13 @@
+{
+  "architecture_doc": "# Architecture\n",
+  "architecture_plan": {
+    "tasks": []
+  },
+  "objective": "Export invoices as CSV.\n\nAC: empty list -> header",
+  "pr_branch": "feat/proj-123",
+  "schema_version": 1,
+  "session_id": "proj-123",
+  "test_plans": [],
+  "ticket_id": "PROJ-123",
+  "verified_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+}

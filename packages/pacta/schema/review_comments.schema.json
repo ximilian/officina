@@ -1,0 +1,95 @@
+{
+  "$defs": {
+    "ReviewComment": {
+      "additionalProperties": false,
+      "properties": {
+        "author": {
+          "maxLength": 100,
+          "minLength": 1,
+          "title": "Author",
+          "type": "string"
+        },
+        "body": {
+          "maxLength": 65536,
+          "minLength": 1,
+          "title": "Body",
+          "type": "string"
+        },
+        "comment_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Comment Id",
+          "type": "string"
+        },
+        "diff_hunk": {
+          "default": "",
+          "maxLength": 65536,
+          "title": "Diff Hunk",
+          "type": "string"
+        },
+        "line": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Line"
+        },
+        "path": {
+          "maxLength": 500,
+          "title": "Path",
+          "type": "string"
+        }
+      },
+      "required": [
+        "comment_id",
+        "author",
+        "path",
+        "body"
+      ],
+      "title": "ReviewComment",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Unresolved review comments of one PR.\n\n`base_commit` is the PR head the comments were read against;\n`faber review-fix` must build on exactly this commit.",
+  "properties": {
+    "base_commit": {
+      "pattern": "^[0-9a-f]{40}$",
+      "title": "Base Commit",
+      "type": "string"
+    },
+    "comments": {
+      "items": {
+        "$ref": "#/$defs/ReviewComment"
+      },
+      "maxItems": 100,
+      "title": "Comments",
+      "type": "array"
+    },
+    "pr_url": {
+      "maxLength": 500,
+      "pattern": "^https?://\\S+$",
+      "title": "Pr Url",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": 1,
+      "default": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "pr_url",
+    "base_commit",
+    "comments"
+  ],
+  "title": "ReviewComments",
+  "type": "object"
+}

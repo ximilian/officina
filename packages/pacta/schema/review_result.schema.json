@@ -1,0 +1,102 @@
+{
+  "$defs": {
+    "UnresolvedComment": {
+      "additionalProperties": false,
+      "properties": {
+        "comment_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Comment Id",
+          "type": "string"
+        },
+        "reason": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "comment_id",
+        "reason"
+      ],
+      "title": "UnresolvedComment",
+      "type": "object"
+    },
+    "Usage": {
+      "additionalProperties": false,
+      "properties": {
+        "cost_usd": {
+          "default": 0.0,
+          "minimum": 0,
+          "title": "Cost Usd",
+          "type": "number"
+        }
+      },
+      "title": "Usage",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "The single stdout document of `faber review-fix`.\n\n`fixed`: every comment addressed, `commit_sha` set. `needs_human`: some\ncomments unresolved; `commit_sha` is set when the others were committed.\n`failed`: nothing usable; `commit_sha` is null.",
+  "properties": {
+    "addressed_comment_ids": {
+      "items": {
+        "maxLength": 64,
+        "minLength": 1,
+        "type": "string"
+      },
+      "title": "Addressed Comment Ids",
+      "type": "array"
+    },
+    "commit_sha": {
+      "anyOf": [
+        {
+          "pattern": "^[0-9a-f]{40}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Commit Sha"
+    },
+    "schema_version": {
+      "const": 1,
+      "default": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "status": {
+      "enum": [
+        "fixed",
+        "needs_human",
+        "failed"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "summary": {
+      "default": "",
+      "maxLength": 4000,
+      "title": "Summary",
+      "type": "string"
+    },
+    "unresolved_comments": {
+      "items": {
+        "$ref": "#/$defs/UnresolvedComment"
+      },
+      "title": "Unresolved Comments",
+      "type": "array"
+    },
+    "usage": {
+      "$ref": "#/$defs/Usage"
+    }
+  },
+  "required": [
+    "status"
+  ],
+  "title": "ReviewResult",
+  "type": "object"
+}
