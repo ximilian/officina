@@ -1,6 +1,6 @@
 [project]
 name = "officina-pacta"
-version = "0.0.0"
+version = "0.1.0"
 description = "Shared JSON contracts between Magister (host) and Faber (sandbox)."
 readme = "README.md"
 authors = [
