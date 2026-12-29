@@ -1,1 +1,48 @@
 # Changelog
+
+## [0.1.1](https://github.com/ximilian/officina/compare/officina-v0.1.0...officina-v0.1.1) (2026-12-29)
+
+
+### Features
+
+* **faber:** add agent prompts ([71808e3](https://github.com/ximilian/officina/commit/71808e3c2262c3dafdd9f757b4b13089682aac5b))
+* **faber:** add agent runtime and tools ([4a979e4](https://github.com/ximilian/officina/commit/4a979e4cbd12363a21243db2fbbd858a13640e83))
+* **faber:** add CLI ([c7d339a](https://github.com/ximilian/officina/commit/c7d339ab5b8024431290db96ebb70707dc053353))
+* **faber:** add contracts and persistence ([495b992](https://github.com/ximilian/officina/commit/495b9921a94651165729f761e43630e4b9b9e080))
+* **faber:** add doctor and harness ([58c1cc2](https://github.com/ximilian/officina/commit/58c1cc20d294ffa1f759ec0ef34adab2676bbb9e))
+* **faber:** add driver base and Python driver ([69843df](https://github.com/ximilian/officina/commit/69843df01d9a6d1ca0ba05d7b8175d6780782a54))
+* **faber:** add execution, worktree and merge ([a3736eb](https://github.com/ximilian/officina/commit/a3736ebba56d814493f642d4e7d0e234e834a237))
+* **faber:** add Go driver ([4dfa24a](https://github.com/ximilian/officina/commit/4dfa24ac78141c2903ba3731ee57979e84bff0da))
+* **faber:** add help topic loading and core topics ([c28055d](https://github.com/ximilian/officina/commit/c28055d52730719bb8b3675eaa8aa1954442cea7))
+* **faber:** add Kotlin driver ([fbe4e46](https://github.com/ximilian/officina/commit/fbe4e46b78fa4189d827355a0eb448932c5e442d))
+* **faber:** add model providers ([1773b53](https://github.com/ximilian/officina/commit/1773b53eaface9f7839b95a33ec45715d7b5bbf6))
+* **faber:** add package metadata and configuration ([c39eefb](https://github.com/ximilian/officina/commit/c39eefb71474ed14683ce61cc64b38fa5328c9f5))
+* **faber:** add provider errors, cost and sanitizing ([c170dc3](https://github.com/ximilian/officina/commit/c170dc39a9b183803f8e4b74ee19fda06d334c51))
+* **faber:** add remaining help topics ([8256aef](https://github.com/ximilian/officina/commit/8256aef2934b98862dbde57047f0fb6f4895e43f))
+* **faber:** add scheduler, roadmap and replan ([b402e15](https://github.com/ximilian/officina/commit/b402e1585432bf5452967eabd1e2b157ab74b818))
+* **faber:** add task and master graphs ([25aa624](https://github.com/ximilian/officina/commit/25aa624af9568326d26b711e0177214f7c676d80))
+* **faber:** add workshop scaffolding ([3227ecc](https://github.com/ximilian/officina/commit/3227ecccb8b7712a7719476d108e6496c72a09d0))
+* **magister:** add adapter base and registry ([a8b2a6b](https://github.com/ximilian/officina/commit/a8b2a6b0334224fa1d72bdb47cf15feb41bedfaf))
+* **magister:** add agent and daemon ([1140e9e](https://github.com/ximilian/officina/commit/1140e9e29b276dd1e12eec0d370543ce58af73df))
+* **magister:** add CLI ([2f4fa1d](https://github.com/ximilian/officina/commit/2f4fa1db4c1110c07f16c0a0445d8eca1a78d0ab))
+* **magister:** add configuration and store ([510442b](https://github.com/ximilian/officina/commit/510442bf8ce33a34c5fb8dc54c26df1a7aef43f6))
+* **magister:** add deployment files ([0d00e6b](https://github.com/ximilian/officina/commit/0d00e6b1bdb25d8b7e278dbd3044e38ed067352d))
+* **magister:** add Forgejo adapter ([0e63c32](https://github.com/ximilian/officina/commit/0e63c32bd5c68753611a5093dca2ed9605bed692))
+* **magister:** add GitHub adapter ([bec77a8](https://github.com/ximilian/officina/commit/bec77a834c175f96e998fd50dd217e5b0c11d6a1))
+* **magister:** add help topics ([abdf3e7](https://github.com/ximilian/officina/commit/abdf3e76dbb2c5d074e2330742bf8d77292523d3))
+* **magister:** add Jira and Mattermost adapters ([bde19e6](https://github.com/ximilian/officina/commit/bde19e6bb3738b19b6ec5a8b5dd0438de448410d))
+* **magister:** add operations and plan audit ([f101791](https://github.com/ximilian/officina/commit/f101791be01dac8c58fa11e8fbf806fae890d7e1))
+* **magister:** add sandbox, git and workspace ([c7b90c0](https://github.com/ximilian/officina/commit/c7b90c0644fce2fd53d9585e855427ee93f82bfe))
+* **magister:** add Vikunja adapter ([d8b3216](https://github.com/ximilian/officina/commit/d8b3216db9e8765a43261d54da0314b24089dc7e))
+* **pacta:** add JSON schemas and fixtures ([dd7c5f5](https://github.com/ximilian/officina/commit/dd7c5f5cb7e79dcc425f968ac0eeb1586143e18b))
+* **pacta:** add shared contract models ([026e280](https://github.com/ximilian/officina/commit/026e28084fe0e041ad18afd8b1e520fd2f146362))
+* **review-fix:** add review fixer ([eb42f64](https://github.com/ximilian/officina/commit/eb42f64cc763812c75f4f0fac458c6ea5897993d))
+
+
+### Documentation
+
+* add project documentation ([60e175b](https://github.com/ximilian/officina/commit/60e175b4d834afa3548e27eb66af35d90dbf7d9c))
+* **faber:** add package documentation ([0f80e4a](https://github.com/ximilian/officina/commit/0f80e4a4a1d1c3d1a606ac7e23e4e987900ff1e8))
+* **magister:** add package documentation ([1fc454b](https://github.com/ximilian/officina/commit/1fc454b8a74b006d496c85f7b50313e9656db74b))
+
+## Changelog

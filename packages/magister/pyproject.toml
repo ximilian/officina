@@ -1,6 +1,6 @@
 [project]
 name = "officina-magister"
-version = "0.2.0"
+version = "0.1.1"
 description = "Host-side orchestrator that drives Faber in a Workshop sandbox"
 readme = "README.md"
 authors = [
