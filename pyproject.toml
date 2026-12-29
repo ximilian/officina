@@ -1,0 +1,44 @@
+[tool.uv.workspace]
+members = ["packages/*"]
+
+[dependency-groups]
+dev = [
+    "github-copilot-sdk>=1.0.20",
+    "pyright>=1.1.414",
+    "pytest>=9.1.1",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.16.10",
+    "bandit>=1.8.0",
+]
+
+[tool.pytest.ini_options]
+addopts = "-q --strict-markers"
+markers = [
+    "go: requires the Go toolchain",
+    "kotlin: requires a JDK and the Kotlin parser helper libraries",
+]
+
+[tool.coverage.run]
+source = ["faber", "magister", "pacta"]
+branch = true
+
+[tool.ruff]
+line-length = 80
+target-version = "py314"
+src = ["packages/*/src", "packages/*"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
+ignore = ["RUF001", "RUF002"]
+
+[tool.ruff.lint.per-file-ignores]
+"packages/*/tests/**" = ["E501"]
+
+[tool.pyright]
+include = ["packages/*/src"]
+pythonVersion = "3.14"
+typeCheckingMode = "standard"
+
+[tool.bandit]
+exclude_dirs = ["tests", ".venv"]
+skips = ["B101", "B404", "B603", "B607"]
