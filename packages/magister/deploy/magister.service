@@ -1,0 +1,18 @@
+# systemd user unit: ~/.config/systemd/user/magister.service
+# Secrets come from the keyring (secret-tool) or an EnvironmentFile that only
+# the service user can read; never put them in magister.yaml.
+[Unit]
+Description=Magister (Faber orchestrator)
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h
+EnvironmentFile=-%h/.config/magister/env
+ExecStart=%h/.local/bin/magister serve --config %h/.config/magister/magister.yaml
+Restart=on-failure
+RestartSec=30
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target

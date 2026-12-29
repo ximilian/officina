@@ -1,0 +1,14 @@
+#cloud-config
+# First-boot setup of a Magister host machine (juju add-machine
+# --cloud-init / multipass --cloud-init). Workshop needs LXD 6.10+.
+package_update: true
+packages: [git, jq, libsecret-tools]
+runcmd:
+  - snap wait system seed.loaded
+  - snap list lxd && snap refresh --channel=6/stable lxd || snap install --channel=6/stable lxd
+  - lxd waitready --timeout=300
+  - lxd init --auto
+  - snap install --classic workshop
+  - snap install --classic astral-uv
+  - usermod -aG lxd ubuntu
+  - loginctl enable-linger ubuntu

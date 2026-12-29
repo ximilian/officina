@@ -1,0 +1,59 @@
+# Local development stack: chat (Mattermost), tracker (Vikunja), forge
+# (Forgejo). Bound to localhost only; not for production.
+#
+#   docker compose -f deploy/docker-compose.yml up -d
+#
+# Mattermost http://localhost:8065, Vikunja http://localhost:3456,
+# Forgejo http://localhost:3000 (SSH disabled; push over HTTP).
+name: magister-dev
+
+services:
+  mattermost:
+    # Single-container preview image with an embedded database.
+    image: mattermost/mattermost-preview:10.11
+    ports:
+      - "127.0.0.1:8065:8065"
+    environment:
+      MM_SERVICESETTINGS_SITEURL: http://localhost:8065
+      MM_SERVICESETTINGS_ENABLEBOTACCOUNTCREATION: "true"
+      MM_SERVICESETTINGS_ENABLEUSERACCESSTOKENS: "true"
+    volumes:
+      - mattermost-data:/mm/mattermost-data
+    restart: unless-stopped
+
+  vikunja:
+    image: vikunja/vikunja:0.24.6
+    ports:
+      - "127.0.0.1:3456:3456"
+    environment:
+      VIKUNJA_SERVICE_PUBLICURL: http://localhost:3456/
+      VIKUNJA_SERVICE_JWTSECRET: change-me-local-dev-only
+      VIKUNJA_SERVICE_ENABLEREGISTRATION: "true"
+      VIKUNJA_DATABASE_TYPE: sqlite
+      VIKUNJA_DATABASE_PATH: /db/vikunja.db
+    volumes:
+      - vikunja-files:/app/vikunja/files
+      - vikunja-db:/db
+    restart: unless-stopped
+
+  forgejo:
+    image: codeberg.org/forgejo/forgejo:11
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      USER_UID: "1000"
+      USER_GID: "1000"
+      FORGEJO__database__DB_TYPE: sqlite3
+      FORGEJO__server__ROOT_URL: http://localhost:3000/
+      FORGEJO__server__DISABLE_SSH: "true"
+      FORGEJO__security__INSTALL_LOCK: "true"
+      FORGEJO__service__DISABLE_REGISTRATION: "false"
+    volumes:
+      - forgejo-data:/data
+    restart: unless-stopped
+
+volumes:
+  mattermost-data:
+  vikunja-files:
+  vikunja-db:
+  forgejo-data:

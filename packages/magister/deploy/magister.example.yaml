@@ -1,0 +1,44 @@
+# magister.yaml: one Magister per repository. No secrets here; see README
+# ("Credentials") for MAGISTER_*_TOKEN / secret-tool.
+version: 1
+
+project:
+  clone: /home/ubuntu/project        # host clone = the sandbox's project mount
+  sandbox: faber                 # sandbox.name in .faber/config.yaml
+  base_branch: main
+  pr_branch_prefix: feat             # PRs go to feat/<session-id>
+
+# Local stack (deploy/docker-compose.yml). For production use:
+#   chat:    {type: mattermost, url: https://chat.example.com, channel_ids: [...]}
+#   tracker: {type: jira, url: https://example.atlassian.net, email: bot@example.com,
+#             transitions: {in_progress: "In Progress", in_review: "In Review", done: "Done"}}
+#   forge:   {type: github, repo: acme/billing}
+chat:
+  type: mattermost
+  url: http://localhost:8065
+  channel_ids: [replace-with-channel-id]
+
+tracker:
+  type: vikunja
+  url: http://localhost:3456
+  project: 1
+
+forge:
+  type: forgejo
+  url: http://localhost:3000
+  repo: acme/billing
+
+# Chat user ids (not usernames) allowed to run state-changing commands.
+approvers: [replace-with-mattermost-user-id]
+
+# Forge logins whose review comments are passed to `faber review-fix`.
+review_authors: [alice]
+
+agent:
+  provider: openrouter
+  model: anthropic/claude-sonnet-4.5
+  max_steps: 40
+
+limits:
+  max_auto_rejects: 2
+  poll_seconds: 10
