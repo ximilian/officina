@@ -1,0 +1,101 @@
+{
+  "request": {
+    "method": "PATCH",
+    "path": "/repos/ximilian/hortinomicon/pulls/2",
+    "body": {
+      "state": "closed"
+    }
+  },
+  "response": {
+    "status": 201,
+    "content_type": "application/json;charset=utf-8",
+    "body": {
+      "id": 2,
+      "url": "http://git.lab.local/ximilian/hortinomicon/pulls/2",
+      "number": 2,
+      "user": {
+        "id": 2,
+        "login": "magister",
+        "username": "magister",
+        "full_name": "",
+        "is_admin": false
+      },
+      "title": "magister test PR 2",
+      "body": "Throwaway.",
+      "labels": [],
+      "milestone": null,
+      "assignee": null,
+      "assignees": null,
+      "requested_reviewers": [],
+      "requested_reviewers_teams": [],
+      "state": "closed",
+      "draft": false,
+      "is_locked": false,
+      "comments": 0,
+      "review_comments": 0,
+      "additions": 1,
+      "deletions": 0,
+      "changed_files": 1,
+      "html_url": "http://git.lab.local/ximilian/hortinomicon/pulls/2",
+      "diff_url": "http://git.lab.local/ximilian/hortinomicon/pulls/2.diff",
+      "patch_url": "http://git.lab.local/ximilian/hortinomicon/pulls/2.patch",
+      "mergeable": true,
+      "merged": false,
+      "merged_at": null,
+      "merge_commit_sha": null,
+      "merged_by": null,
+      "allow_maintainer_edit": false,
+      "base": {
+        "label": "magister-test",
+        "ref": "magister-test",
+        "sha": "d69887b7b179b6b50aafbd70f4ee6544cd2effaa",
+        "repo_id": 1,
+        "repo": {
+          "id": 1,
+          "name": "hortinomicon",
+          "full_name": "ximilian/hortinomicon",
+          "default_branch": "main",
+          "permissions": {
+            "admin": false,
+            "push": true,
+            "pull": true
+          },
+          "html_url": "http://git.lab.local/ximilian/hortinomicon",
+          "clone_url": "http://git.lab.local/ximilian/hortinomicon.git",
+          "ssh_url": "ssh://git@git.lab.local/ximilian/hortinomicon.git",
+          "allow_squash_merge": true,
+          "default_merge_style": "merge"
+        }
+      },
+      "head": {
+        "label": "magister-test-pr2",
+        "ref": "magister-test-pr2",
+        "sha": "d666725dc06cfadb4de5c4233405cdb3dbf31d4b",
+        "repo_id": 1,
+        "repo": {
+          "id": 1,
+          "name": "hortinomicon",
+          "full_name": "ximilian/hortinomicon",
+          "default_branch": "main",
+          "permissions": {
+            "admin": false,
+            "push": true,
+            "pull": true
+          },
+          "html_url": "http://git.lab.local/ximilian/hortinomicon",
+          "clone_url": "http://git.lab.local/ximilian/hortinomicon.git",
+          "ssh_url": "ssh://git@git.lab.local/ximilian/hortinomicon.git",
+          "allow_squash_merge": true,
+          "default_merge_style": "merge"
+        }
+      },
+      "merge_base": "d69887b7b179b6b50aafbd70f4ee6544cd2effaa",
+      "due_date": null,
+      "created_at": "2026-12-22T19:16:02Z",
+      "updated_at": "2026-12-22T19:16:49Z",
+      "closed_at": "2026-12-22T19:16:49Z",
+      "pin_order": 0,
+      "flow": 0
+    }
+  }
+}
