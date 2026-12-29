@@ -31,13 +31,14 @@ version, so it does not depend on PyPI.
 
 ## Publishing to PyPI
 
-The `pypi` job of `.github/workflows/release-please.yml` uploads the release files with
-`uv publish` and PyPI trusted publishing (no API token). It is skipped until enabled:
+The `pypi` job of `.github/workflows/release-please.yml` uploads each package's release files
+with `uv publish` and PyPI trusted publishing (no API token). It is skipped until enabled:
 
 1. On PyPI, add a pending trusted publisher for each of `officina-pacta`, `officina-faber` and
    `officina-magister`: owner `ximilian`, repository `officina`, workflow `release-please.yml`,
-   environment `pypi`.
-2. In the GitHub repository settings, create the `pypi` environment (optionally with required
+   environment `pypi-pacta`, `pypi-faber` and `pypi-magister` respectively (PyPI requires a
+   distinct configuration per pending publisher).
+2. In the GitHub repository settings, create those three environments (optionally with required
    reviewers) and set the repository variable `PUBLISH_PYPI` to `true`.
 3. The next release is published to PyPI. Earlier releases are not; upload them by hand with
    `uv publish` if needed.

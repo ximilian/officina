@@ -62,9 +62,13 @@ jobs:
     needs: publish
     if: vars.PUBLISH_PYPI == 'true'
     runs-on: ubuntu-latest
+    strategy:
+      max-parallel: 1
+      matrix:
+        package: [pacta, faber, magister]
     environment:
-      name: pypi
-      url: https://pypi.org/project/officina-faber/
+      name: pypi-${{ matrix.package }}
+      url: https://pypi.org/project/officina-${{ matrix.package }}/
     permissions:
       id-token: write
     steps:
@@ -73,4 +77,6 @@ jobs:
           name: release-dist
           path: dist/
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-      - run: uv publish --trusted-publishing always dist/*
+      - run: uv publish --trusted-publishing always "dist/officina_${PACKAGE}-"*
+        env:
+          PACKAGE: ${{ matrix.package }}

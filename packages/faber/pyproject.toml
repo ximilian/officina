@@ -1,6 +1,6 @@
 [project]
 name = "officina-faber"
-version = "0.2.0"
+version = "0.0.0"
 description = "Deterministic, config-driven SDLC AI pipeline."
 readme = "README.md"
 authors = [

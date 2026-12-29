@@ -981,7 +981,7 @@ wheels = [
 
 [[package]]
 name = "officina-faber"
-version = "0.2.0"
+version = "0.0.0"
 source = { editable = "packages/faber" }
 dependencies = [
     { name = "langchain-core" },
@@ -1021,7 +1021,7 @@ provides-extras = ["copilot"]
 
 [[package]]
 name = "officina-magister"
-version = "0.2.0"
+version = "0.0.0"
 source = { editable = "packages/magister" }
 dependencies = [
     { name = "deepagents" },
@@ -1046,7 +1046,7 @@ requires-dist = [
 
 [[package]]
 name = "officina-pacta"
-version = "0.2.0"
+version = "0.0.0"
 source = { editable = "packages/pacta" }
 dependencies = [
     { name = "pydantic" },

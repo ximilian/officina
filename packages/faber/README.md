@@ -12,9 +12,9 @@ Faber is the `officina-faber` package of the [officina](../../README.md) workspa
 
 ```bash
 # From the latest GitHub release (replace the version as needed)
-R=https://github.com/ximilian/officina/releases/download/v0.2.0
-uv tool install --with "officina-pacta @ $R/officina_pacta-0.2.0-py3-none-any.whl" \
-    "officina-faber @ $R/officina_faber-0.2.0-py3-none-any.whl"
+R=https://github.com/ximilian/officina/releases/download/v0.1.0
+uv tool install --with "officina-pacta @ $R/officina_pacta-0.1.0-py3-none-any.whl" \
+    "officina-faber @ $R/officina_faber-0.1.0-py3-none-any.whl"
 
 # From an officina checkout (editable; `faber bootstrap` then builds wheels from it)
 uv tool install --editable --with-editable packages/pacta packages/faber
