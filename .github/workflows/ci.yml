@@ -1,0 +1,95 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          python-version: "3.14"
+          enable-cache: true
+      - run: sudo apt-get update && sudo apt-get install -y ripgrep
+      - run: make check
+
+  go:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          python-version: "3.14"
+          enable-cache: true
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+      - run: uv sync --all-packages
+      - run: uv run --all-packages python -m pytest packages/faber/tests -m go
+
+  kotlin:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          python-version: "3.14"
+          enable-cache: true
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+      - run: uv sync --all-packages
+      - run: uv run --all-packages python -m pytest packages/faber/tests -m kotlin
+
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          python-version: "3.14"
+      - run: uv build --all-packages
+      - name: Wheels contain bundled helpers, templates and help
+        run: |
+          unzip -l dist/officina_faber-*.whl > faber.txt
+          for p in faber/templates/ faber/templates/help/review-fix.md faber/review_fix/prompt.md faber/drivers/goast/ faber/drivers/ktast/ faber/py.typed; do
+            grep -q "$p" faber.txt || { echo "missing $p"; exit 1; }
+          done
+          unzip -l dist/officina_magister-*.whl > magister.txt
+          for p in magister/templates/help/ magister/agent/instructions.md magister/agent/skills/; do
+            grep -q "$p" magister.txt || { echo "missing $p"; exit 1; }
+          done
+          unzip -l dist/officina_pacta-*.whl | grep -q pacta/py.typed
+      - name: Smoke test installed wheels
+        run: |
+          uv venv /tmp/sandbox
+          uv pip install --python /tmp/sandbox/bin/python dist/officina_pacta-*.whl dist/officina_faber-*.whl
+          /tmp/sandbox/bin/faber --version
+          /tmp/sandbox/bin/faber --help
+          /tmp/sandbox/bin/faber help review-fix
+          uv venv /tmp/host
+          uv pip install --python /tmp/host/bin/python dist/officina_pacta-*.whl dist/officina_magister-*.whl
+          /tmp/host/bin/magister --help
+          /tmp/host/bin/magister help
+          if [ -d /tmp/host/lib/python3.14/site-packages/faber ]; then echo "faber installed on the host"; exit 1; fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist/
