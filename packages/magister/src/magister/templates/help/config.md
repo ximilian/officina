@@ -6,6 +6,8 @@ except inside the adapter sections. Start from `deploy/magister.example.yaml`.
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `version` | `1` | Format version; must be 1 |
+| `telemetry.enabled` | `false` | Ask Faber for telemetry spans; old files are removed after 30 days |
+| `telemetry.endpoint` | `OTEL_EXPORTER_OTLP_ENDPOINT` | OTLP/HTTP base URL to export traces and metrics to; needs `officina-magister[otel]`. `OTEL_EXPORTER_OTLP_HEADERS` is honored |
 | `project.clone` | required | Host path of the git clone; it is the sandbox's project mount |
 | `project.sandbox` | required | Workshop name, i.e. `sandbox.name` in `.faber/config.yaml` (`faber` by default) |
 | `project.base_branch` | `main` | Branch PRs target |

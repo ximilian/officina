@@ -124,7 +124,9 @@ uv run magister serve -c magister.yaml
 
 Then post `@magister run <ticket>` in the channel.
 
-To watch a run from the host: `magister status <ticket>` and `magister logs <ticket> -f`.
+To watch a run from the host: `magister status <ticket>` and `magister logs <ticket> -f`. With
+`telemetry.enabled` (see `magister help config`), `magister logs <ticket> --events` shows Faber's
+spans, and `officina-magister[otel]` exports traces and metrics over OTLP.
 
 Against real servers you also need bot membership, Kanban buckets, token scopes, a host git
 credential helper and Faber's key in the sandbox: see `magister help deploy`.

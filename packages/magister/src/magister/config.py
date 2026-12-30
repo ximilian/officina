@@ -47,6 +47,12 @@ class LimitsConfig(_Strict):
     poll_seconds: float = Field(default=10.0, gt=0)
 
 
+class TelemetryConfig(_Strict):
+    enabled: bool = False
+    # OTLP/HTTP base URL; OTEL_EXPORTER_OTLP_ENDPOINT when empty.
+    endpoint: str = ""
+
+
 class MagisterConfig(_Strict):
     version: Literal[1] = 1
     project: ProjectConfig
@@ -60,6 +66,7 @@ class MagisterConfig(_Strict):
     review_authors: list[str] = Field(default_factory=list)
     agent: AgentConfig = Field(default_factory=AgentConfig)
     limits: LimitsConfig = Field(default_factory=LimitsConfig)
+    telemetry: TelemetryConfig = Field(default_factory=TelemetryConfig)
 
 
 def load(path: Path) -> MagisterConfig:

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import logging
+import os
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -18,12 +19,25 @@ from magister.git import Git
 from magister.operations import Magister, Services
 from magister.sandbox import Sandbox
 from magister.store import Store
+from magister.telemetry import ENDPOINT_ENV, Telemetry
 from magister.workspace import Workspace
 
 log = logging.getLogger("magister")
 CURSOR_KEY = "chat_cursor"
 
 Handler = Callable[[Magister, ChatEvent], object]
+
+
+def build_telemetry(
+    config: MagisterConfig, workspace: Workspace
+) -> Telemetry | None:
+    if not config.telemetry.enabled:
+        return None
+    return Telemetry(
+        workspace.clone,
+        workspace.log_dir,
+        config.telemetry.endpoint or os.environ.get(ENDPOINT_ENV, ""),
+    )
 
 
 def build_services(config: MagisterConfig) -> Services:
@@ -48,6 +62,7 @@ def build_services(config: MagisterConfig) -> Services:
         config.project.sandbox,
         workshop=config.project.workshop,
         log_dir=workspace.log_dir,
+        telemetry=build_telemetry(config, workspace),
     )
     return Services(
         config=config,

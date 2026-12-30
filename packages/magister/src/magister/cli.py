@@ -142,20 +142,32 @@ def logs_command(
     follow: Annotated[
         bool, typer.Option("--follow", "-f", help="Keep printing new output.")
     ] = False,
+    events: Annotated[
+        bool,
+        typer.Option("--events", help="Show Faber's telemetry spans instead."),
+    ] = False,
     config: ConfigOpt = Path("magister.yaml"),
 ) -> None:
     """Print the output of a ticket's Faber runs."""
-    from magister import logs
+    from magister import logs, telemetry
     from magister.operations import session_id_for
     from magister.workspace import Workspace
 
     workspace = Workspace(_load(config).project.clone)
     session_id = session_id_for(ticket)
-    path = logs.log_path(workspace.log_dir, session_id)
+    path = (
+        telemetry.spans_path(workspace.clone, session_id)
+        if events
+        else logs.log_path(workspace.log_dir, session_id)
+    )
     if not follow and not path.is_file():
         typer.echo(f"no log for {ticket}: {path}", err=True)
         raise typer.Exit(1)
     try:
+        if events:
+            for line in telemetry.events(workspace.clone, session_id, follow):
+                typer.echo(line)
+            return
         while not path.is_file():
             time.sleep(logs.POLL_SECONDS)
         for chunk in logs.read(path, follow):

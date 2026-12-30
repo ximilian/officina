@@ -34,6 +34,7 @@ or the `MAGISTER_CONFIG` environment variable).
 | `status` | `<ticket>`, `-c, --config <file>` | `magister.yaml` | Run `faber status --json` in the sandbox and print the redacted summary; works while a run is in progress |
 | `logs` | `<ticket>`, `-c, --config <file>` | `magister.yaml` | Print the stderr of the ticket's `faber run` and `review-fix` runs, kept 30 days in the private state dir |
 | `logs` | `-f, --follow` | off | Keep printing new output until interrupted |
+| `logs` | `--events` | off | Show Faber's telemetry spans instead (needs `telemetry.enabled`); a span appears when it ends |
 | `schema export` | `[directory]` | `contracts` | Write the Pacta JSON Schema (`schema/*.schema.json`) and fixtures (`fixtures/*.json`) into the directory; `make schema` uses `packages/pacta` |
 | `help` | `[topic or command...]` | overview | Show this guide; a topic name shows that topic, a command name its `--help` |
 

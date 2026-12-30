@@ -20,6 +20,13 @@ the `officina-pacta` package, which depends on Pydantic only.
 `status --json` document (`schema: 1`). Magister reads it leniently (fields Faber adds within
 schema 1 are ignored); any other exit code or a missing document is an error.
 
+## Telemetry
+
+With `telemetry.enabled`, Magister prefixes `run` and `review-fix` with `FABER_TELEMETRY=1` and,
+when it exports, `TRACEPARENT=…`. Faber appends OTLP/JSON trace documents, one per line, to
+`.faber/telemetry/<session_id>.otlp.jsonl`; Magister relays them to `<endpoint>/v1/traces`.
+The file holds metadata only. `review-fix` writes no spans.
+
 ## `faber review-fix`
 
 ```

@@ -17,6 +17,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from magister import logs, process
+from magister.telemetry import Telemetry
 from pacta import REVIEW_EXIT, ReviewResult
 
 # finished, gate, blocked, environment, aborted
@@ -148,16 +149,22 @@ class Sandbox:
         run: process.Runner = process.run,
         workshop: str = "workshop",
         log_dir: Path | None = None,
+        telemetry: Telemetry | None = None,
     ) -> None:
         self.project_dir = project_dir
         self.name = _check_id(name, "sandbox name")
         self._run = run
         self._workshop = workshop
         self._log_dir = log_dir
+        self._telemetry = telemetry
 
-    def _exec(self, *argv: str, **options: Any) -> process.Completed:
+    def _command(self, argv: tuple[str, ...], env: dict[str, str]) -> list[str]:
         # Relative `.magister/` paths resolve against the project mount.
-        inner = f"cd {SANDBOX_PROJECT_DIR} && {shlex.join(argv)}"
+        # The host environment does not cross `workshop exec`.
+        assignments = "".join(
+            f"{key}={shlex.quote(value)} " for key, value in env.items()
+        )
+        inner = f"cd {SANDBOX_PROJECT_DIR} && {assignments}{shlex.join(argv)}"
         command = [
             self._workshop,
             "--project",
@@ -170,20 +177,30 @@ class Sandbox:
             "-c",
             f"bash -lc {shlex.quote(inner)}",
         ]
+        return command
+
+    def _exec(
+        self, *argv: str, env: dict[str, str] | None = None, **options: Any
+    ) -> process.Completed:
         try:
-            return self._run(command, **options)
+            return self._run(self._command(argv, env or {}), **options)
         except process.ProcessError as error:
             raise SandboxError(str(error)) from None
 
     def _session_exec(self, session_id: str, *argv: str) -> process.Completed:
-        """`_exec` for a long run: logged under its session."""
+        """`_exec` for a long run: logged and traced under its session."""
         options: dict[str, Any] = {}
         if self._log_dir is not None:
             logs.prune(self._log_dir)
             path = logs.log_path(self._log_dir, session_id)
             logs.header(path, shlex.join(argv[:2]))
             options["log"] = path
-        return self._exec(*argv, **options)
+        if self._telemetry is None:
+            return self._exec(*argv, **options)
+        with self._telemetry.dispatch(session_id, argv[1]) as run:
+            done = self._exec(*argv, env=run.env, **options)
+            run.exit_code = done.code
+        return done
 
     @staticmethod
     def _json(done: process.Completed, what: str) -> Any:
