@@ -9,7 +9,7 @@ exchange. It depends on Pydantic only, so both sides can install it without impo
 | `review_comments.json` | Magister (unresolved PR comments) | `faber review-fix --comments-file` | `ReviewComments` |
 | stdout of `faber review-fix` | Faber | Magister | `ReviewResult` |
 
-Every document carries `schema_version: 1`. Additive changes keep version 1; a breaking change
+Every document carries `schema_version: X`. Additive changes keep version `X`; a breaking change
 bumps it. `REVIEW_EXIT` maps a `ReviewResult` status to the exit code that comes with it:
 `0` fixed, `10` needs_human, `1` failed.
 
