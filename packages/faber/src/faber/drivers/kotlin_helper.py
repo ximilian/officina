@@ -19,6 +19,8 @@ import shutil
 import subprocess
 import tempfile
 import threading
+import time
+import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
 from importlib import resources
@@ -26,6 +28,8 @@ from pathlib import Path
 from typing import Any
 
 _MAVEN = "https://repo1.maven.org/maven2"
+_RETRY_DELAYS = (2, 4, 8)
+_MAX_RETRY_DELAY = 60
 # (maven path, sha256). Bumping Kotlin means updating every digest.
 _LIBS: tuple[tuple[str, str], ...] = (
     (
@@ -130,6 +134,29 @@ def _java() -> str:
     return java
 
 
+def _retry_delay(exc: OSError, default: int) -> int | None:
+    """Seconds to wait before retrying, or None if retrying cannot help."""
+    if not isinstance(exc, urllib.error.HTTPError):
+        return default
+    if exc.code != 429 and exc.code < 500:
+        return None
+    after = exc.headers.get("Retry-After", "")
+    return min(int(after), _MAX_RETRY_DELAY) if after.isdigit() else default
+
+
+def _download(url: str) -> bytes:
+    for default in (*_RETRY_DELAYS, None):
+        try:
+            with urllib.request.urlopen(url, timeout=120) as response:  # nosec B310
+                return response.read()
+        except OSError as exc:
+            delay = None if default is None else _retry_delay(exc, default)
+            if delay is None:
+                raise
+            time.sleep(delay)
+    raise AssertionError("unreachable")
+
+
 def _fetch_lib(maven_path: str, digest: str, target: Path) -> None:
     override = os.environ.get("FABER_KTAST_LIBS")
     name = maven_path.rsplit("/", 1)[1]
@@ -137,10 +164,7 @@ def _fetch_lib(maven_path: str, digest: str, target: Path) -> None:
         data = (Path(override) / name).read_bytes()
     else:
         try:
-            with urllib.request.urlopen(  # nosec B310
-                f"{_MAVEN}/{maven_path}", timeout=120
-            ) as response:
-                data = response.read()
+            data = _download(f"{_MAVEN}/{maven_path}")
         except OSError as exc:
             raise KotlinToolchainError(
                 f"cannot download {name} from Maven Central ({exc}); set "

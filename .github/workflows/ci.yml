@@ -20,6 +20,10 @@ jobs:
         with:
           python-version: "3.14"
           enable-cache: true
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/faber/ktast-*
+          key: ktast-${{ runner.os }}-${{ hashFiles('packages/faber/src/faber/drivers/ktast/KtAst.java', 'packages/faber/src/faber/drivers/kotlin_helper.py') }}
       - run: sudo apt-get update && sudo apt-get install -y ripgrep
       - run: make check
 
@@ -53,6 +57,10 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/faber/ktast-*
+          key: ktast-${{ runner.os }}-${{ hashFiles('packages/faber/src/faber/drivers/ktast/KtAst.java', 'packages/faber/src/faber/drivers/kotlin_helper.py') }}
       - run: uv sync --all-packages
       - run: uv run --all-packages python -m pytest packages/faber/tests -m kotlin
 

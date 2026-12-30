@@ -20,8 +20,9 @@ The installers download the SDK from Google and need network access once.
 - The project needs an executable `./gradlew` and a JDK matching its Android Gradle Plugin.
 - The Kotlin parser helper (`src/faber/drivers/ktast/KtAst.java`) is built on first use with the
   JDK from the Kotlin compiler jars, which are downloaded from Maven Central into
-  `$XDG_CACHE_HOME/faber/` and verified by SHA-256. Offline: put the pinned jars in a directory
-  and set `FABER_KTAST_LIBS` to it.
+  `$XDG_CACHE_HOME/faber/` and verified by SHA-256. Rate limits, server and network errors are
+  retried up to 3 times. Offline: put the pinned jars in a directory and set `FABER_KTAST_LIBS`
+  to it.
 - Optional: `ktfmt` on `PATH` formats written files (`language.formatter` overrides the command).
   Without it files are written unformatted.
 
