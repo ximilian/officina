@@ -16,6 +16,7 @@ Faber come from `pacta`. No dependency on `officina-faber`.
   `tests/test_isolation.py` guards the imports and the resolved dependencies.
 - Chat, tracker and forge tokens never reach the sandbox: subprocesses get `process.child_env()`
   only, and untrusted text reaches the sandbox through files under `<clone>/.magister/`, never argv.
+- Run logs are sandbox output: shown to the operator, never sent to chat.
 - `magister.db` and the git-config pin live in the private state dir, outside the clone.
 - The agent never chooses identities, SHAs, branches, paths or gate payloads: tools take them from
   the chat event, `magister.db`, or Faber's JSON (`faber run`, `faber review-fix`). Every

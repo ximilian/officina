@@ -47,6 +47,10 @@ class Workspace:
         return self.private / "magister.db"
 
     @property
+    def log_dir(self) -> Path:
+        return self.private / "logs"
+
+    @property
     def git_pin(self) -> Path:
         return self.private / "git-config.sha256"
 

@@ -5,7 +5,10 @@ from __future__ import annotations
 import os
 import subprocess
 from collections.abc import Callable, Sequence
+from contextlib import nullcontext
 from dataclasses import dataclass
+from pathlib import Path
+from typing import IO
 
 # Every variable that may hold a Magister credential. None of them reaches a
 # child process, so nothing launched from here (git, workshop) can pass them
@@ -40,7 +43,7 @@ class Completed:
     stderr: str = ""
 
 
-Runner = Callable[[Sequence[str]], Completed]
+Runner = Callable[..., Completed]
 
 
 def child_env() -> dict[str, str]:
@@ -53,18 +56,39 @@ def child_env() -> dict[str, str]:
     return env
 
 
-def run(argv: Sequence[str], timeout: float = DEFAULT_TIMEOUT) -> Completed:
+def _open_log(path: Path) -> IO[bytes]:
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    fd = os.open(path, os.O_RDWR | os.O_APPEND | os.O_CREAT, 0o600)
+    return os.fdopen(fd, "a+b")
+
+
+def _written(sink: IO[bytes], start: int) -> str:
+    end = sink.seek(0, os.SEEK_END)
+    sink.seek(max(start, end - MAX_OUTPUT_CHARS))
+    return sink.read().decode("utf-8", errors="replace")
+
+
+def run(
+    argv: Sequence[str],
+    timeout: float = DEFAULT_TIMEOUT,
+    log: Path | None = None,
+) -> Completed:
+    """Run `argv`; with `log`, stderr is appended to that file as it arrives."""
     try:
-        done = subprocess.run(
-            list(argv),
-            env=child_env(),
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
-            encoding="utf-8",
-            errors="replace",
-            check=False,
-            timeout=timeout,
-        )
+        with _open_log(log) if log else nullcontext() as sink:
+            start = sink.seek(0, os.SEEK_END) if sink else 0
+            done = subprocess.run(
+                list(argv),
+                env=child_env(),
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=sink or subprocess.PIPE,
+                encoding="utf-8",
+                errors="replace",
+                check=False,
+                timeout=timeout,
+            )
+            stderr = _written(sink, start) if sink else done.stderr
     except subprocess.TimeoutExpired:
         raise ProcessError(
             f"{argv[0]} timed out after {timeout:.0f}s"
@@ -74,5 +98,5 @@ def run(argv: Sequence[str], timeout: float = DEFAULT_TIMEOUT) -> Completed:
     return Completed(
         done.returncode,
         done.stdout[-MAX_OUTPUT_CHARS:],
-        done.stderr[-MAX_OUTPUT_CHARS:],
+        stderr[-MAX_OUTPUT_CHARS:],
     )

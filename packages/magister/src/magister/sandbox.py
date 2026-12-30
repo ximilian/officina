@@ -10,12 +10,13 @@ from __future__ import annotations
 import json
 import re
 import shlex
+from functools import partial
 from pathlib import Path
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from magister import process
+from magister import logs, process
 from pacta import REVIEW_EXIT, ReviewResult
 
 # finished, gate, blocked, environment, aborted
@@ -146,13 +147,15 @@ class Sandbox:
         name: str,
         run: process.Runner = process.run,
         workshop: str = "workshop",
+        log_dir: Path | None = None,
     ) -> None:
         self.project_dir = project_dir
         self.name = _check_id(name, "sandbox name")
         self._run = run
         self._workshop = workshop
+        self._log_dir = log_dir
 
-    def _exec(self, *argv: str) -> process.Completed:
+    def _exec(self, *argv: str, **options: Any) -> process.Completed:
         # Relative `.magister/` paths resolve against the project mount.
         inner = f"cd {SANDBOX_PROJECT_DIR} && {shlex.join(argv)}"
         command = [
@@ -168,9 +171,19 @@ class Sandbox:
             f"bash -lc {shlex.quote(inner)}",
         ]
         try:
-            return self._run(command)
+            return self._run(command, **options)
         except process.ProcessError as error:
             raise SandboxError(str(error)) from None
+
+    def _session_exec(self, session_id: str, *argv: str) -> process.Completed:
+        """`_exec` for a long run: logged under its session."""
+        options: dict[str, Any] = {}
+        if self._log_dir is not None:
+            logs.prune(self._log_dir)
+            path = logs.log_path(self._log_dir, session_id)
+            logs.header(path, shlex.join(argv[:2]))
+            options["log"] = path
+        return self._exec(*argv, **options)
 
     @staticmethod
     def _json(done: process.Completed, what: str) -> Any:
@@ -187,7 +200,9 @@ class Sandbox:
 
     def _drive(self, session_id: str, *args: str) -> FaberStatus:
         _check_id(session_id, "session id")
-        done = self._exec("faber", "run", "-s", session_id, *args)
+        done = self._session_exec(
+            session_id, "faber", "run", "-s", session_id, *args
+        )
         if done.code not in STOP_EXIT.values():
             raise SandboxError(f"faber run exited {done.code}: {_tail(done)}")
         return self._status(done, "faber run")
@@ -266,9 +281,18 @@ class Sandbox:
     # ------------------------------------------------------ faber review-fix
 
     def review_fix(
-        self, branch: str, context_file: str, comments_file: str
+        self,
+        branch: str,
+        context_file: str,
+        comments_file: str,
+        session_id: str | None = None,
     ) -> ReviewResult:
-        done = self._exec(
+        execute = (
+            partial(self._session_exec, _check_id(session_id, "session id"))
+            if session_id
+            else self._exec
+        )
+        done = execute(
             "faber",
             "review-fix",
             "--branch",

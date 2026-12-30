@@ -317,7 +317,11 @@ class FakeSandbox:
         self.resets.append(session_id)
 
     def review_fix(
-        self, branch: str, context_file: str, comments_file: str
+        self,
+        branch: str,
+        context_file: str,
+        comments_file: str,
+        session_id: str | None = None,
     ) -> ReviewResult:
         self.review_fix_calls.append((branch, context_file, comments_file))
         answer = self.review_fix_answer

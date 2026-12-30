@@ -182,7 +182,7 @@ class Magister:
             "pr_branch": session.pr_branch,
             "pr_url": session.pr_url,
             "auto_rejects": session.auto_rejects,
-            "faber": _brief(status) if status else None,
+            "faber": status_brief(status) if status else None,
         }
 
     def fetch_ticket(self, ticket_id: str) -> dict[str, Any]:
@@ -280,7 +280,7 @@ class Magister:
                 f"plan:{ticket_id}", json.dumps(status.gate.payload)
             )
         session = self.s.store.update(ticket_id, **fields)
-        brief = _brief(document)
+        brief = status_brief(document)
         self.post(session, _stop_message(session, brief))
         if new is Status.ABORTED:
             with contextlib.suppress(AdapterError):
@@ -651,7 +651,10 @@ class Magister:
         )
         try:
             result = self.s.sandbox.review_fix(
-                session.pr_branch, context_file, comments_file
+                session.pr_branch,
+                context_file,
+                comments_file,
+                session_id=session.session_id,
             )
             result.check_against(review)
             self._check_review_fix(session, head, result)
@@ -827,7 +830,7 @@ def _status_for(status: FaberStatus) -> Status:
     }[status.stop]
 
 
-def _brief(document: dict[str, Any]) -> dict[str, Any]:
+def status_brief(document: dict[str, Any]) -> dict[str, Any]:
     """The parts of a status document fit for chat and the agent."""
     gate = document.get("gate") or {}
     return {

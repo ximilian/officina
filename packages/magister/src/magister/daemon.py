@@ -47,6 +47,7 @@ def build_services(config: MagisterConfig) -> Services:
         workspace.clone,
         config.project.sandbox,
         workshop=config.project.workshop,
+        log_dir=workspace.log_dir,
     )
     return Services(
         config=config,

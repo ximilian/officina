@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import time
 from pathlib import Path
 from typing import Annotated
 
@@ -105,6 +106,62 @@ def sessions(config: ConfigOpt = Path("magister.yaml")) -> None:
                 }
             )
         )
+
+
+TicketArg = Annotated[str, typer.Argument(help="Ticket id, e.g. PROJ-123")]
+
+
+@app.command()
+def status(
+    ticket: TicketArg, config: ConfigOpt = Path("magister.yaml")
+) -> None:
+    """Ask Faber where a ticket's session is, even while it runs."""
+    from magister.operations import session_id_for, status_brief
+    from magister.sandbox import Sandbox, SandboxError
+
+    cfg = _load(config)
+    sandbox = Sandbox(
+        cfg.project.clone, cfg.project.sandbox, workshop=cfg.project.workshop
+    )
+    try:
+        found = sandbox.status(session_id_for(ticket))
+    except SandboxError as error:
+        typer.echo(f"sandbox: {error}", err=True)
+        raise typer.Exit(1) from None
+    if found is None:
+        typer.echo(f"{ticket} has no Faber session", err=True)
+        raise typer.Exit(1)
+    typer.echo(
+        json.dumps(status_brief(found.model_dump(mode="json", by_alias=True)))
+    )
+
+
+@app.command("logs")
+def logs_command(
+    ticket: TicketArg,
+    follow: Annotated[
+        bool, typer.Option("--follow", "-f", help="Keep printing new output.")
+    ] = False,
+    config: ConfigOpt = Path("magister.yaml"),
+) -> None:
+    """Print the output of a ticket's Faber runs."""
+    from magister import logs
+    from magister.operations import session_id_for
+    from magister.workspace import Workspace
+
+    workspace = Workspace(_load(config).project.clone)
+    session_id = session_id_for(ticket)
+    path = logs.log_path(workspace.log_dir, session_id)
+    if not follow and not path.is_file():
+        typer.echo(f"no log for {ticket}: {path}", err=True)
+        raise typer.Exit(1)
+    try:
+        while not path.is_file():
+            time.sleep(logs.POLL_SECONDS)
+        for chunk in logs.read(path, follow):
+            typer.echo(chunk, nl=False)
+    except KeyboardInterrupt:
+        raise typer.Exit(0) from None
 
 
 @app.command("help")
