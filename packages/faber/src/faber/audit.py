@@ -7,6 +7,7 @@ arguments and test output. Nothing is redacted: the logs are gitignored.
 from __future__ import annotations
 
 import json
+import os
 import threading
 import uuid
 from collections.abc import Callable, Mapping
@@ -22,6 +23,7 @@ from faber.state import utcnow
 AuditHook = Callable[[str, dict[str, Any]], None]
 ActivitySink = Callable[[str | None, str, dict[str, Any]], None]
 
+TELEMETRY_ENV = "FABER_TELEMETRY"
 _USAGE_EVENTS = frozenset({"llm_turn", "llm_usage", "structured_output"})
 
 
@@ -276,6 +278,10 @@ class AuditLog:
             **fields,
         }
         write_line(path, record)
+        if os.environ.get(TELEMETRY_ENV) == "1":
+            from faber import telemetry
+
+            telemetry.record(self.session_dir, task_id, event, fields)
         if self._ledger is not None:
             entry = ledger_record(self.session_dir.name, task_id, event, record)
             if entry is not None:

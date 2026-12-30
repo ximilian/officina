@@ -360,7 +360,7 @@ def test_bootstrap_installs_a_source_checkout_as_a_wheel(
         "uv tool install --force --reinstall --with "
         "'officina-pacta @ file:///project/.faber/vendor/"
         "officina_pacta-0.1.0-py3-none-any.whl' "
-        "'officina-faber @ file:///project/.faber/vendor/"
+        "'officina-faber[otel] @ file:///project/.faber/vendor/"
         "officina_faber-0.1.0-py3-none-any.whl'"
     )
     assert client.sandbox_commands("faber version") == [
@@ -395,7 +395,7 @@ def test_bootstrap_installs_a_release_when_not_a_checkout(
         "uv tool install --force --reinstall --with "
         f"'officina-pacta @ {release}/"
         f"officina_pacta-{_base_version}-py3-none-any.whl' "
-        f"'officina-faber[copilot] @ {release}/"
+        f"'officina-faber[copilot,otel] @ {release}/"
         f"officina_faber-{_base_version}-py3-none-any.whl'"
     )
 

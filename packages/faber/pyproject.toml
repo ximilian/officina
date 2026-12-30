@@ -45,6 +45,10 @@ faber = "faber.cli:app"
 copilot = [
     "github-copilot-sdk>=1.0.20",
 ]
+otel = [
+    "opentelemetry-exporter-otlp-proto-common>=1.46.2",
+    "opentelemetry-sdk>=1.46.2",
+]
 
 [build-system]
 requires = ["uv_build>=0.13.15,<0.14.0"]

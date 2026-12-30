@@ -40,7 +40,16 @@ jq -c 'select(.operation=="<operation id>")' $L/*.jsonl                    # one
 git log --grep "Faber-Operation: <operation id>"                       # its commit
 ```
 
-A headless run (`--non-interactive`) prints one plain progress line per step on stderr.
+## Telemetry
+
+With `FABER_TELEMETRY=1` and the `otel` extra (`officina-faber[otel]`, installed in the sandbox by
+`faber bootstrap`), `faber run` also appends OpenTelemetry spans as OTLP/JSON lines to
+`.faber/telemetry/<session_id>.otlp.jsonl`: run → task → node → agent → test run. A span is
+written when it ends, so a killed run loses its open spans. `TRACEPARENT` joins the caller's
+trace. Attributes are metadata only (names, ids, outcome, tokens, cost, error class), never
+prompts, replies or output. Files older than 30 days are removed.
+
+A headless run also prints one plain progress line per step on stderr.
 
 ## Cost ledger
 

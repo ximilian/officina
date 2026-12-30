@@ -9,6 +9,8 @@ dev = [
     "pytest-cov>=7.1.0",
     "ruff>=0.16.10",
     "bandit>=1.8.0",
+    "opentelemetry-sdk>=1.46.2",
+    "opentelemetry-exporter-otlp-proto-common>=1.46.2",
 ]
 
 [tool.pytest.ini_options]

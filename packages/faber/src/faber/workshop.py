@@ -285,7 +285,10 @@ def install_faber(
     path the sandbox sees); any other install pulls the wheels of the same
     release from its GitHub Release.
     """
-    extra = "[copilot]" if "copilot" in config.llm.providers_in_use() else ""
+    extras = ["otel"]
+    if "copilot" in config.llm.providers_in_use():
+        extras.insert(0, "copilot")
+    extra = f"[{','.join(extras)}]"
     source = find_source_checkout()
     if source is None:
         release = dist_version(DIST_NAME)
