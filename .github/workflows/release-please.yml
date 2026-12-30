@@ -76,7 +76,12 @@ jobs:
         with:
           name: release-dist
           path: dist/
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-      - run: uv publish --trusted-publishing always "dist/officina_${PACKAGE}-"*
+      - run: |
+          mkdir upload
+          cp "dist/officina_${PACKAGE}-"* upload/
         env:
           PACKAGE: ${{ matrix.package }}
+      # Uses trusted publishing and uploads PEP 740 attestations by default.
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          packages-dir: upload/
