@@ -24,6 +24,21 @@ uv run magister serve -c magister.yaml
 
 Then post `@magister run <ticket>` in the channel.
 
+## End-to-end setup
+
+Needed against real servers, on top of the quickstart:
+
+- **Mattermost:** add the bot to the team and to every channel in `channel_ids`. `approvers` takes
+  user ids.
+- **Vikunja:** the project's Kanban view needs a bucket for each title in `tracker.states`. The API
+  token needs read and write access to projects, tasks and task comments.
+- **Forgejo:** the token needs `write:repository` and `write:issue`. `review_authors` should name an
+  account other than the token's.
+- **Host git:** pushes use host git, not the forge token. Over HTTP, set a credential helper in the
+  global `~/.gitconfig`; the clone's config is pinned.
+- **Faber's LLM key:** export it in the sandbox's `~/.profile`. Magister runs Faber in a login
+  shell and does not pass provider keys from the host.
+
 ## Juju machine
 
 The Juju machine is the host. Nobody needs SSH into the sandbox: every interaction goes through

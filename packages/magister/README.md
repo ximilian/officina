@@ -124,6 +124,9 @@ uv run magister serve -c magister.yaml
 
 Then post `@magister run <ticket>` in the channel.
 
+Against real servers you also need bot membership, Kanban buckets, token scopes, a host git
+credential helper and Faber's key in the sandbox: see `magister help deploy`.
+
 ## Juju VM deployment
 
 The Juju machine is the host. Nobody needs SSH into the sandbox: every interaction goes through

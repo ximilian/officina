@@ -21,7 +21,14 @@ chat:
 tracker:
   type: vikunja
   url: http://localhost:3456
-  project: 1
+  project: Billing                 # project title, not its id
+  key_prefix: PROJ                 # tickets are PROJ-<task index>
+  view: Kanban
+  states:                          # bucket titles in that view
+    in_progress: In Progress
+    in_review: In Review
+    done: Done
+    blocked: Blocked
 
 forge:
   type: forgejo

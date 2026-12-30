@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 import httpx
 import pytest
 from pydantic import SecretStr
@@ -15,6 +17,7 @@ from magister.adapters.registry import (
     build_tracker,
 )
 from magister.adapters.vikunja import VikunjaAdapter
+from magister.config import load
 
 SECRET = SecretStr("s3cret")
 CHANNEL = "c" * 26
@@ -72,6 +75,18 @@ def test_build_forge_dispatches() -> None:
     github = {"type": "github", "repo": "a/b"}
     assert isinstance(build_forge(forgejo, SECRET), ForgejoAdapter)
     assert isinstance(build_forge(github, SECRET), GitHubAdapter)
+
+
+def test_the_example_config_builds_every_adapter() -> None:
+    example = Path(__file__).parents[1] / "deploy" / "magister.example.yaml"
+    config = load(example)
+    chat = config.chat.model_dump() | {"channel_ids": [CHANNEL]}
+    assert isinstance(build_chat(chat, SECRET), MattermostAdapter)
+    tracker = config.tracker.model_dump()
+    assert isinstance(build_tracker(tracker, SECRET), VikunjaAdapter)
+    assert isinstance(
+        build_forge(config.forge.model_dump(), SECRET), ForgejoAdapter
+    )
 
 
 def test_section_is_not_modified() -> None:

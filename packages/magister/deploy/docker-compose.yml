@@ -8,36 +8,56 @@
 name: magister-dev
 
 services:
+  mattermost-db:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: mattermost
+      POSTGRES_PASSWORD: change-me-local-dev-only
+      POSTGRES_DB: mattermost
+    volumes:
+      - mattermost-db:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "mattermost"]
+      interval: 5s
+      retries: 20
+    restart: unless-stopped
+
   mattermost:
-    # Single-container preview image with an embedded database.
-    image: mattermost/mattermost-preview:10.11
+    image: mattermost/mattermost-team-edition:12.2.1
     ports:
       - "127.0.0.1:8065:8065"
     environment:
+      MM_SQLSETTINGS_DRIVERNAME: postgres
+      MM_SQLSETTINGS_DATASOURCE: postgres://mattermost:change-me-local-dev-only@mattermost-db:5432/mattermost?sslmode=disable
       MM_SERVICESETTINGS_SITEURL: http://localhost:8065
       MM_SERVICESETTINGS_ENABLEBOTACCOUNTCREATION: "true"
       MM_SERVICESETTINGS_ENABLEUSERACCESSTOKENS: "true"
     volumes:
-      - mattermost-data:/mm/mattermost-data
+      - mattermost-config:/mattermost/config
+      - mattermost-data:/mattermost/data
+    depends_on:
+      mattermost-db:
+        condition: service_healthy
     restart: unless-stopped
 
   vikunja:
-    image: vikunja/vikunja:0.24.6
+    image: vikunja/vikunja:2.9.1
+    # The image runs as uid 1000 and cannot write to a new named volume.
+    user: "0:0"
     ports:
       - "127.0.0.1:3456:3456"
     environment:
       VIKUNJA_SERVICE_PUBLICURL: http://localhost:3456/
-      VIKUNJA_SERVICE_JWTSECRET: change-me-local-dev-only
+      VIKUNJA_SERVICE_SECRET: change-me-local-dev-only
       VIKUNJA_SERVICE_ENABLEREGISTRATION: "true"
       VIKUNJA_DATABASE_TYPE: sqlite
-      VIKUNJA_DATABASE_PATH: /db/vikunja.db
+      VIKUNJA_DATABASE_PATH: /app/vikunja/files/vikunja.db
     volumes:
       - vikunja-files:/app/vikunja/files
-      - vikunja-db:/db
     restart: unless-stopped
 
   forgejo:
-    image: codeberg.org/forgejo/forgejo:11
+    image: codeberg.org/forgejo/forgejo:17.0.5
     ports:
       - "127.0.0.1:3000:3000"
     environment:
@@ -53,7 +73,8 @@ services:
     restart: unless-stopped
 
 volumes:
+  mattermost-db:
+  mattermost-config:
   mattermost-data:
   vikunja-files:
-  vikunja-db:
   forgejo-data:
