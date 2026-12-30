@@ -12,6 +12,7 @@ dev = [
     "opentelemetry-sdk>=1.46.2",
     "opentelemetry-exporter-otlp-proto-common>=1.46.2",
     "opentelemetry-exporter-otlp-proto-http>=1.46.2",
+    "pytest-xdist>=3.9.0",
 ]
 
 [tool.pytest.ini_options]

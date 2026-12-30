@@ -74,5 +74,5 @@ sandbox), `faber shell`, then `faber run -s <id> -o "<goal>"`. To drive it from 
 | `make schema` | Re-export Pacta's schemas and fixtures |
 | `make build` | `uv build --all-packages` into `dist/` |
 
-Each package's tests run in their own pytest process. Releases: [RELEASING.md](RELEASING.md);
+Each package's tests run in their own pytest process, in parallel (`pytest-xdist`). Releases: [RELEASING.md](RELEASING.md);
 conventions and invariants: [AGENTS.md](AGENTS.md).

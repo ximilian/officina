@@ -40,7 +40,11 @@ if TYPE_CHECKING:
     # The helpers import this module; load them lazily to avoid the cycle.
     from tests.review_fix_helpers import ReviewProject
 
-PYTEST_COMMAND = f"{shlex.quote(sys.executable)} -m pytest -q -p no:cacheprovider {{targets}}"
+# Plugin autoload imports langsmith and others, quadrupling each child run.
+PYTEST_COMMAND = (
+    f"{shlex.quote(sys.executable)} -m pytest --disable-plugin-autoload "
+    "-q -p no:cacheprovider {targets}"
+)
 
 
 def git(cwd: Path, *args: str) -> str:

@@ -9,7 +9,7 @@ SRC := $(foreach p,$(PACKAGES),packages/$(p)/src packages/$(p)/tests)
 define pytest_each
 	@set -e; for p in $(PACKAGES); do \
 		echo "== $$p"; \
-		$(RUN) python -m pytest packages/$$p/tests $(1); \
+		$(RUN) python -m pytest packages/$$p/tests -n auto $(1); \
 	done
 endef
 
