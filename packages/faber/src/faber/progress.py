@@ -7,6 +7,7 @@ stream; this module only tracks active lines and renders them with Rich.
 from __future__ import annotations
 
 import threading
+import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
@@ -280,6 +281,35 @@ class ActivityTracker:
         return Group(*rows)
 
 
+_PROGRESS_FIELDS = {
+    "node_start": ("node",),
+    "node_end": ("node", "duration_s", "route"),
+    "node_error": ("node",),
+    "operation_started": ("source", "attempt"),
+    "operation_completed": ("source",),
+    "operation_failed": ("source",),
+    "test_run": ("outcome", "duration_seconds"),
+    "task_dispatch": (),
+    "task_settled": ("status",),
+    "task_error": (),
+}
+
+
+def progress_line(
+    task_id: str | None, event: str, fields: dict[str, Any]
+) -> str:
+    """A log line with metadata only, or "" for events not worth one."""
+    names = _PROGRESS_FIELDS.get(event)
+    if names is None:
+        return ""
+    task = task_id or fields.get("task_id")
+    parts = [time.strftime("%H:%M:%S"), event]
+    if task:
+        parts.append(f"task={task}")
+    parts += [f"{n}={fields[n]}" for n in names if fields.get(n) is not None]
+    return " ".join(parts)
+
+
 class LiveActivity:
     """Context manager that binds a Runtime's event sink to a Rich Live view."""
 
@@ -320,6 +350,13 @@ class LiveActivity:
         if self._prev_sink is not None:
             self._prev_sink(task_id, event, fields)
         self.tracker.handle_event(task_id, event, fields)
+        # A headless run has no live view: print plain lines for its log.
+        if self.console.stderr and not self.console.is_terminal:
+            line = progress_line(task_id, event, fields)
+            if line:
+                self.console.print(
+                    line, markup=False, highlight=False, soft_wrap=True
+                )
 
     def __exit__(self, exc_type: Any, exc_val: Any, exc_tb: Any) -> None:
         try:

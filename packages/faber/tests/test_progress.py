@@ -502,3 +502,20 @@ def test_activity_tracker_formats_and_gates_usage_display(
         session_usage(tmp_path / "s1").format_compact()
         == "$0.0020 + 1 prem req · 4.0k in / 500 out"
     )
+
+
+def test_headless_progress_prints_plain_lines() -> None:
+    out = io.StringIO()
+    console = Console(file=out, stderr=True, force_terminal=False)
+
+    class Runtime:
+        on_event = None
+        config = None
+
+    runtime = Runtime()
+    with LiveActivity(console, runtime, "Running"):
+        runtime.on_event(  # type: ignore[misc]
+            "t1", "test_run", {"outcome": "passed", "output": "SECRET"}
+        )
+    assert "test_run task=t1 outcome=passed" in out.getvalue()
+    assert "SECRET" not in out.getvalue()

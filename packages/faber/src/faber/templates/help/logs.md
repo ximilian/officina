@@ -40,6 +40,8 @@ jq -c 'select(.operation=="<operation id>")' $L/*.jsonl                    # one
 git log --grep "Faber-Operation: <operation id>"                       # its commit
 ```
 
+A headless run (`--non-interactive`) prints one plain progress line per step on stderr.
+
 ## Cost ledger
 
 `.faber/cost/ledger.jsonl` holds one line per billed LLM call, written as the call happens, and
