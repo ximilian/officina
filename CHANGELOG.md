@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.1.1](https://github.com/ximilian/officina/compare/officina-v0.1.0...officina-v0.1.1) (2026-12-30)
+
+
+### Features
+
+* **faber:** print progress lines in headless runs ([3aad66b](https://github.com/ximilian/officina/commit/3aad66b046e8e42ef18fdc2319fc2bc20e894e18))
+* **faber:** write OpenTelemetry spans with the otel extra ([8ef98ef](https://github.com/ximilian/officina/commit/8ef98ef4b5bf8fac27a150823de1e794a7f0d1a2))
+* **magister:** enhance deployment documentation and update docker-compose for Mattermost and Vikunja ([18fbe53](https://github.com/ximilian/officina/commit/18fbe530cdf93fe3aba9aa1a95624145615b4e52))
+* **magister:** log faber runs and add logs and status commands ([fa84b2e](https://github.com/ximilian/officina/commit/fa84b2e6234be6476fa5975ba3919f8074332dfa))
+* **magister:** relay and export telemetry over OTLP ([53278fe](https://github.com/ximilian/officina/commit/53278fe23ee86230ec5bc9ac19b588b0847a95d0))
+* **tests:** enable parallel test execution with pytest-xdist ([cacf371](https://github.com/ximilian/officina/commit/cacf371d5d6b2c4cff163d26e6cefa68b241cb3f))
+
+
+### Documentation
+
+* **pacta:** update schema_version description in README ([95f8eb5](https://github.com/ximilian/officina/commit/95f8eb5d83525d7cf23bb952afd911796f8c0b4e))
+
 ## 0.1.0 (2026-12-29)
 
 
