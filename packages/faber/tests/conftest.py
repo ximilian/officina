@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import shlex
 import subprocess
 import sys
@@ -39,6 +40,9 @@ from faber.tools import ALL_TOOLS
 if TYPE_CHECKING:
     # The helpers import this module; load them lazily to avoid the cycle.
     from tests.review_fix_helpers import ReviewProject
+
+# CLI assertions match rendered text, so wrapping must not follow the terminal.
+os.environ["COLUMNS"] = "200"
 
 # Plugin autoload imports langsmith and others, quadrupling each child run.
 PYTEST_COMMAND = (
