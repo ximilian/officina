@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import contextvars
 import hashlib
+import re
 import sys
 import traceback
 from pathlib import Path
@@ -36,6 +37,7 @@ from faber.paths import (
     SETUP_WORKTREE,
     integration_branch,
     repair_branch,
+    resolve_in_root,
     setup_branch,
     task_branch,
     task_thread_id,
@@ -83,6 +85,10 @@ from faber.state import (
 )
 from faber.tools import _atomic_write, is_dependency_path, read_file
 from faber.traceback_filter import CHARS_PER_TOKEN
+
+MAX_HUNK_FILES = 5
+MAX_HUNK_CHARS = 1200
+_CONFLICT_REGION = re.compile(r"^<{7} .*?^>{7} [^\n]*\n?", re.M | re.S)
 
 GATE_TASK_APPROVAL = "gate_human_task_approval"
 GATE_BLOCKED_TASKS = "gate_blocked_tasks"
@@ -156,11 +162,33 @@ def integration_pause(
     return {
         "latest_test_result": guarded.result,
         "merge_conflict": MergeConflict(
-            task_id=task_id, files=list(guarded.changes.paths), details=reason
+            task_id=task_id,
+            kind="verification_paused",
+            files=list(guarded.changes.paths),
+            details=reason,
         ),
         "recovery": MasterRecovery(kind=kind, resume_node=node),
         "route": GATE_MERGE_CONFLICT,
     }
+
+
+def conflict_hunks(root: Path, files: list[str]) -> dict[str, str]:
+    """The marked regions of each conflicted file, size-bounded."""
+    hunks: dict[str, str] = {}
+    for rel in files:
+        if len(hunks) == MAX_HUNK_FILES:
+            break
+        try:
+            # Rejects credential files and symlinks leading outside.
+            text = resolve_in_root(root, rel).read_text(encoding="utf-8")
+        except OSError, UnicodeDecodeError:
+            continue
+        found = "".join(m.group(0) for m in _CONFLICT_REGION.finditer(text))
+        if len(found) > MAX_HUNK_CHARS:
+            found = found[: MAX_HUNK_CHARS - 1] + "…"
+        if found:
+            hunks[rel] = found
+    return hunks
 
 
 def uncertain_pause(
@@ -170,7 +198,9 @@ def uncertain_pause(
 ) -> dict[str, Any]:
     return {
         "merge_conflict": MergeConflict(
-            task_id=state.current_merge, details=str(exc)
+            task_id=state.current_merge,
+            kind="agent_interrupted",
+            details=str(exc),
         ),
         "recovery": MasterRecovery(
             kind=RecoveryKind.UNCERTAIN_OPERATION,
@@ -191,6 +221,7 @@ def provider_pause(
     return {
         "merge_conflict": MergeConflict(
             task_id=state.current_merge,
+            kind="agent_interrupted",
             details=f"{exc}. The agent made no edits; retry runs it again.",
         ),
         "recovery": MasterRecovery(
@@ -1272,10 +1303,17 @@ def build_master_graph(
                 )
                 git.run_git(wt, "add", "--", rel)
         if unresolved:
+            hunks = conflict_hunks(wt, unresolved)
             if git.merge_in_progress(wt):
                 git.run_git(wt, "merge", "--abort")
             conflict = MergeConflict(
-                task_id=task_id, files=unresolved, details=details.strip()
+                task_id=task_id,
+                kind="merge_failed"
+                if unresolved == ["<merge failed>"]
+                else "file_conflict",
+                files=unresolved,
+                details=details.strip(),
+                hunks=hunks,
             )
             return {"merge_conflict": conflict, "route": GATE_MERGE_CONFLICT}
         if git.merge_in_progress(wt):
@@ -1317,6 +1355,7 @@ def build_master_graph(
             owners = sorted({owner for _, owner in blocked})
             conflict = MergeConflict(
                 task_id=owners[0],
+                kind="unmerged_owners",
                 files=sorted({test.split("::", 1)[0] for test, _ in blocked}),
                 details=(
                     "The failing tests belong to tasks that have not merged "
@@ -1342,6 +1381,7 @@ def build_master_graph(
         if state.reconcile_retries >= limits.max_reconcile_retries:
             conflict = MergeConflict(
                 task_id=state.current_merge,
+                kind="tests_failing",
                 files=sorted({test.split("::", 1)[0] for test in failing}),
                 details=(
                     f"Unit tests still failing after {state.reconcile_retries} "
@@ -1390,6 +1430,7 @@ def build_master_graph(
         if unexpected:
             conflict = MergeConflict(
                 task_id=state.current_merge,
+                kind="policy_violation",
                 files=unexpected,
                 details="Changes outside the merged tasks' owned modules; "
                 "revert them in the integration worktree and resume.",
@@ -1415,6 +1456,7 @@ def build_master_graph(
             )
             conflict = MergeConflict(
                 task_id=state.current_merge,
+                kind="interface_violation",
                 files=sorted({v.split(":", 1)[0] for v in violations}),
                 details="Reconciliation broke the module interface:\n"
                 + "\n".join(f"- {v}" for v in violations)
@@ -1493,7 +1535,11 @@ def build_master_graph(
                 "conflict_decision": None,
                 "route": GATE_MERGE_CONFLICT,
                 "merge_conflict": base.model_copy(
-                    update={"files": dirty, "details": details}
+                    update={
+                        "kind": "dirty_worktree",
+                        "files": dirty,
+                        "details": details,
+                    }
                 ),
             }
         problem = ""
@@ -1565,6 +1611,7 @@ def build_master_graph(
         if unexpected:
             conflict = MergeConflict(
                 task_id=state.current_merge,
+                kind="policy_violation",
                 files=unexpected,
                 details="The technical writer changed non-documentation "
                 "files; revert them in the integration worktree and resume.",
@@ -1594,6 +1641,7 @@ def build_master_graph(
         if dirty:
             conflict = MergeConflict(
                 task_id=state.current_merge,
+                kind="dirty_worktree",
                 files=dirty,
                 details="Uncommitted changes in the integration worktree; "
                 "commit or revert them and resume.",

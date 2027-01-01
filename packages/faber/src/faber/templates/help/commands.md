@@ -94,7 +94,8 @@ accept only `--decision abort`; anything else needs an interactive `run`. At `bl
 null and `blocked` lists each paused task (`task_id`, `node`, `recovery`, `allowed_actions`,
 redacted `reason`); `--decision` answers one of them (`sync-base` stays a separate command). `gate.payload`
 holds the plan and test plans (with `plan_diagnostics`) for `task_approval`, and the branch,
-worktree, verified commit and merged tasks for `integration`. `phase` is the session phase
+worktree, verified commit and merged tasks for `integration`; for `merge_conflict` the task, `kind`
+(the cause), files, details and the conflicted `hunks` per file. `phase` is the session phase
 (`planning`, `awaiting_approval`, `executing`, `reconciling`, `documenting`, `awaiting_integration`,
 `completed`, `aborted`). Free text taken from tool output is redacted; credentials are never included.
 If a run dies after recording a decision, rerunning `run --non-interactive` continues it without

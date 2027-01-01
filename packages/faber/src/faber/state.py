@@ -449,10 +449,27 @@ class TaskRecord(_Model):
     updated_at: str = Field(default_factory=utcnow)
 
 
+ConflictKind = Literal[
+    "",  # checkpoints written before kinds were recorded
+    "file_conflict",
+    "merge_failed",
+    "tests_failing",
+    "unmerged_owners",
+    "policy_violation",
+    "interface_violation",
+    "dirty_worktree",
+    "verification_paused",
+    "agent_interrupted",
+]
+
+
 class MergeConflict(_Model):
     task_id: str
+    kind: ConflictKind = ""
     files: list[str] = Field(default_factory=list)
     details: str = ""
+    # Conflicted regions by path, captured before the merge is aborted.
+    hunks: dict[str, str] = Field(default_factory=dict)
 
 
 class SuiteBaseline(_Model):

@@ -282,7 +282,14 @@ class Magister:
             )
         session = self.s.store.update(ticket_id, **fields)
         brief = status_brief(document)
-        self.post(session, _stop_message(session, brief))
+        # Code goes to the thread only, never into the agent's context.
+        gate = status.gate
+        hunks = (
+            gate.payload.get("hunks")
+            if gate and gate.name == "merge_conflict"
+            else None
+        )
+        self.post(session, _stop_message(session, brief, hunks or {}))
         if new is Status.ABORTED:
             with contextlib.suppress(AdapterError):
                 self.s.tracker.comment(ticket_id, "Faber session aborted.")
@@ -874,6 +881,7 @@ def _conflict_brief(gate: dict[str, Any]) -> dict[str, Any] | None:
         details = details[: MAX_CONFLICT_DETAILS - 1] + "…"
     return {
         "task_id": str(payload.get("task_id") or ""),
+        "kind": str(payload.get("kind") or ""),
         "files": [_clip(str(f), 200) for f in payload.get("files") or []][:20],
         "details": details,
     }
@@ -881,18 +889,34 @@ def _conflict_brief(gate: dict[str, Any]) -> dict[str, Any] | None:
 
 def _conflict_lines(conflict: dict[str, Any]) -> list[str]:
     lines = []
+    if conflict["kind"]:
+        lines.append(f"Cause: `{conflict['kind']}`")
     if conflict["task_id"]:
         lines.append(f"Task: `{conflict['task_id']}`")
     if conflict["files"]:
         lines.append("Files:")
         lines += [f"- `{f}`" for f in conflict["files"]]
     if conflict["details"]:
-        # Fenced so sandbox text cannot format or mention anyone in chat.
-        lines += ["```", conflict["details"].replace("```", "'''"), "```"]
+        lines += _fenced(conflict["details"])
     return lines
 
 
-def _stop_message(session: Session, brief: dict[str, Any]) -> str:
+def _fenced(text: str) -> list[str]:
+    # Sandbox text must not format or mention anyone in chat.
+    return ["```", text.replace("```", "'''"), "```"]
+
+
+def _hunk_lines(hunks: dict[str, Any]) -> list[str]:
+    lines = []
+    for path, hunk in list(hunks.items())[:5]:
+        lines.append(f"Conflict in `{_clip(str(path), 200)}`:")
+        lines += _fenced(str(hunk)[:1200])
+    return lines
+
+
+def _stop_message(
+    session: Session, brief: dict[str, Any], hunks: dict[str, Any]
+) -> str:
     head = f"**{session.ticket_id}** — Faber stopped: `{brief['stop']}`"
     if brief["gate"]:
         head += f" at `{brief['gate']}`"
@@ -910,6 +934,7 @@ def _stop_message(session: Session, brief: dict[str, Any]) -> str:
         )
     if brief["conflict"]:
         lines += _conflict_lines(brief["conflict"])
+    lines += _hunk_lines(hunks)
     if brief["gate"] in ("merge_conflict", "verification"):
         lines.append(
             "Resolving this gate needs an interactive `faber run` in the "

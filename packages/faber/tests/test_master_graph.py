@@ -22,6 +22,7 @@ from faber.graph import (
     build_graphs,
     master_graph,
 )
+from faber.graph.master_graph import MAX_HUNK_CHARS, conflict_hunks
 from faber.graph.runtime import MAX_PLAN_ATTEMPTS
 from faber.harness import TestRunner
 from faber.paths import ProjectPaths
@@ -866,6 +867,7 @@ def test_reconciliation_pauses_when_the_failing_test_belongs_to_an_unmerged_task
     conflict = paused.merge_conflict
     # Attributed to the owning task, not to whichever merge triggered the run.
     assert conflict.task_id == "t-mul"
+    assert conflict.kind == "unmerged_owners"
     assert conflict.files == ["tests/test_registry.py"]
     assert "tests/test_registry.py::test_registry -> t-mul" in conflict.details
     assert "cannot change them" in conflict.details
@@ -875,6 +877,24 @@ def test_reconciliation_pauses_when_the_failing_test_belongs_to_an_unmerged_task
     # The pre-existing test passed on the base branch, so setup accepted it.
     assert paused.setup_baseline is not None
     assert paused.setup_baseline.outcome is TestOutcome.PASSED
+
+
+def test_conflict_hunks_keep_only_bounded_marked_regions(
+    tmp_path: Path,
+) -> None:
+    region = "<<<<<<< HEAD\nours\n=======\ntheirs\n>>>>>>> abc\n"
+    (tmp_path / "a.py").write_text(f"before\n{region}after\n")
+    (tmp_path / "big.py").write_text(region.replace("ours", "x" * 5000))
+    (tmp_path / ".env").write_text(region)
+    (tmp_path / "link.py").symlink_to("/etc/hostname")
+
+    hunks = conflict_hunks(
+        tmp_path, ["a.py", "big.py", ".env", "link.py", "gone.py"]
+    )
+
+    assert hunks["a.py"] == region
+    assert len(hunks["big.py"]) == MAX_HUNK_CHARS
+    assert sorted(hunks) == ["a.py", "big.py"]
 
 
 def _calls(fake_suite: FakeSuite, agent: str) -> int:

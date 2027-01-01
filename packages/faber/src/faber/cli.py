@@ -758,6 +758,9 @@ def _gate_payload(rt: Runtime, state: MasterState, node: str) -> dict[str, Any]:
         "files": list(conflict.files) if conflict else [],
         "details": text(conflict.details if conflict else ""),
     }
+    if node == GATE_MERGE_CONFLICT and conflict:
+        payload["kind"] = conflict.kind
+        payload["hunks"] = {p: text(h) for p, h in conflict.hunks.items()}
     if node != GATE_MERGE_CONFLICT:
         result = state.latest_test_result
         payload["outcome"] = str(result.outcome) if result else ""

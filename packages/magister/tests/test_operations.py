@@ -211,6 +211,8 @@ def test_merge_conflict_stop_shows_the_conflict_in_chat(world: World) -> None:
             gate="merge_conflict",
             payload={
                 "task_id": "t-export",
+                "kind": "file_conflict",
+                "hunks": {"calc/registry.py": "<<<<<<< HEAD\nours\n"},
                 "files": ["calc/registry.py"],
                 "details": "conflicting symbols\n```@all" + "x" * 5000,
             },
@@ -222,7 +224,10 @@ def test_merge_conflict_stop_shows_the_conflict_in_chat(world: World) -> None:
     assert "Task: `t-export`" in message
     assert "- `calc/registry.py`" in message
     assert "conflicting symbols\n'''@all" in message
-    assert message.count("```") == 2
+    assert message.count("```") == 4
+    assert "Cause: `file_conflict`" in message
+    assert "<<<<<<< HEAD\nours" in message
+    assert "hunks" not in result["conflict"]
     assert len(result["conflict"]["details"]) == 1500
 
 
