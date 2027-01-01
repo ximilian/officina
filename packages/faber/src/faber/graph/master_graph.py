@@ -98,7 +98,7 @@ GATE_VERIFICATION = "gate_human_verification"
 GATE_CONFLICT_RESOLUTION = "gate_human_conflict_resolution"
 RESOLUTION_NODES = ("resolution_agent", "verify_resolution")
 _RESOLVABLE = ("file_conflict", "interface_violation", "tests_failing")
-MAX_DIFF_CHARS = 4000
+MAX_DIFF_CHARS = 8000
 MASTER_GATES = (
     GATE_CONFLICT_RESOLUTION,
     GATE_TASK_APPROVAL,
@@ -227,14 +227,41 @@ def resolvable(state: MasterState) -> bool:
     return bool(paths) and set(conflict.files) <= paths
 
 
-def _digest(path: Path) -> str:
-    if not path.is_file():
-        return ""
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+def _abort_merge(wt: Path) -> None:
+    if git.merge_in_progress(wt):
+        git.run_git(wt, "merge", "--abort")
 
 
-def _digests(root: Path) -> dict[str, str]:
-    return {p: _digest(root / p) for p in git.changed_paths(root)}
+def _resolution_parent(state: MasterState) -> str:
+    if (
+        state.resolution_target
+        and state.resolution_target.kind == "file_conflict"
+    ):
+        return state.tasks[state.current_merge].accepted_commit
+    return ""
+
+
+def _expected_merge(state: MasterState, wt: Path) -> bool:
+    if git.current_branch(wt) != state.integration_branch:
+        return False
+    parent = _resolution_parent(state)
+    if not parent:
+        return not git.merge_in_progress(wt) and git.is_ancestor(
+            wt, state.tasks[state.current_merge].accepted_commit
+        )
+    path = wt / git.run_git(wt, "rev-parse", "--git-path", "MERGE_HEAD").strip()
+    return path.exists() and path.read_text().splitlines() == [parent]
+
+
+def _resolution_failed(state: MasterState, reason: str) -> dict[str, Any]:
+    return {
+        "resolution_target": None,
+        "resolution_decision": None,
+        "merge_conflict": MergeConflict(
+            task_id=state.current_merge, kind="merge_failed", details=reason
+        ),
+        "route": GATE_MERGE_CONFLICT,
+    }
 
 
 def uncertain_pause(
@@ -1551,6 +1578,8 @@ def build_master_graph(
             conflict=state.merge_conflict,
         )
         if decision.action == "abort":
+            if state.resolution_target:
+                _abort_merge(Path(state.integration_path))
             return {
                 "conflict_decision": None,
                 "phase": MasterPhase.ABORTED,
@@ -1668,11 +1697,22 @@ def build_master_graph(
         assert state.resolution_target is not None
         if state.resolution_target.kind == "file_conflict":
             # The agent has not run yet, so a replay can start over.
-            if git.merge_in_progress(wt):
-                git.run_git(wt, "merge", "--abort")
-            apply_merge(state, wt)
+            _abort_merge(wt)
+            unresolved, details = apply_merge(state, wt)
+            expected = set(state.resolution_target.files)
+            if (
+                set(unresolved) != expected
+                or git.conflicted_paths(wt) != expected
+                or not _expected_merge(state, wt)
+            ):
+                _abort_merge(wt)
+                return _resolution_failed(
+                    state,
+                    f"Could not recreate the reviewed conflict. {details}",
+                )
         return {
-            "resolution_baseline": _digests(wt),
+            "resolution_head": git.head_commit(wt),
+            "resolution_base_tree": git.candidate_tree(wt),
             "route": "resolution_agent",
         }
 
@@ -1680,6 +1720,13 @@ def build_master_graph(
         target = state.resolution_target
         assert target is not None
         wt = Path(state.integration_path)
+        if (
+            not _expected_merge(state, wt)
+            or git.head_commit(wt) != state.resolution_head
+        ):
+            return _resolution_failed(
+                state, "Integration parents changed before resolution."
+            )
         paths = resolution_paths(state, target)
         policy = AccessPolicy.for_paths("resolution", paths)
         sections = [
@@ -1729,13 +1776,15 @@ def build_master_graph(
         assert target is not None and state.plan is not None
         wt = Path(state.integration_path)
         paths = resolution_paths(state, target)
-        changed = git.changed_paths(wt)
-        baseline = state.resolution_baseline
+        if not _expected_merge(state, wt) or not state.resolution_base_tree:
+            return _resolution_failed(
+                state, "Expected integration merge is missing or changed."
+            )
+        head = git.head_commit(wt)
+        tree = git.candidate_tree(wt)
         problems: list[str] = []
         outside = sorted(
-            p
-            for p in {*changed, *baseline} - paths
-            if p not in changed or baseline.get(p) != _digest(wt / p)
+            set(git.changed_files(wt, state.resolution_base_tree, tree)) - paths
         )
         if outside:
             problems.append(
@@ -1751,18 +1800,24 @@ def build_master_graph(
         )
         if marked:
             problems.append(f"Conflict markers remain: {', '.join(marked)}")
-        elif git.merge_in_progress(wt):
-            for rel in sorted(paths & set(changed)):
-                git.run_git(wt, "add", "--", rel)
+        elif not outside:
+            git.run_git(wt, "add", "-A")
+            if git.run_git(wt, "write-tree").strip() != tree:
+                problems.append("Staged tree differs from the proposal.")
+        if (
+            not _resolution_parent(state)
+            and tree == git.run_git(wt, "rev-parse", "HEAD^{tree}").strip()
+        ):
+            problems.append("No resolution changes to commit.")
         problems += interface_violations(
             rt.driver,
             wt,
             paths,
             state.plan.contracts,
-            git.head_commit(wt),
+            head,
         )
         update: dict[str, Any] = {"latest_test_result": None}
-        if not marked:
+        if not marked and not outside:
             guarded = run_guarded(
                 rt.test_runner(),
                 wt,
@@ -1775,13 +1830,31 @@ def build_master_graph(
             if paused is not None:
                 return paused
             update["latest_test_result"] = guarded.result
-        shown = sorted(paths & set(git.changed_paths(wt)))
-        diff = git.run_git(wt, "diff", "HEAD", "--", *shown) if shown else ""
+            if not guarded.result.passed:
+                problems.append(f"Unit tests: {guarded.result.outcome}")
+        diff = ""
+        if not outside:
+            diff = git.run_git(
+                wt,
+                "diff",
+                "--no-ext-diff",
+                "--no-textconv",
+                "--binary",
+                head,
+                tree,
+                "--",
+            )
+        if len(diff) > MAX_DIFF_CHARS:
+            problems.append(
+                f"Diff truncated. Inspect with git diff {head} {tree}; "
+                "reduce the proposal before approval."
+            )
         return {
             **update,
             "resolution_problems": problems,
             "resolution_diff": diff[:MAX_DIFF_CHARS],
-            "resolution_digest": _digests(wt),
+            "resolution_head": head,
+            "resolution_tree": tree,
             "resolution_can_retry": state.resolution_rejects
             < limits.max_resolution_retries,
             "resolution_decision": None,
@@ -1806,8 +1879,7 @@ def build_master_graph(
             "route": GATE_CONFLICT_RESOLUTION,
         }
         if decision.action == "abort":
-            if git.merge_in_progress(wt):
-                git.run_git(wt, "merge", "--abort")
+            _abort_merge(wt)
             return {
                 "resolution_decision": None,
                 "phase": MasterPhase.ABORTED,
@@ -1820,26 +1892,40 @@ def build_master_graph(
                 "resolution_rejects": state.resolution_rejects + 1,
                 "route": "resolution_agent",
             }
-        if decision.action != "approve" or state.resolution_problems:
+        if decision.action != "approve" or not state.resolution_approvable:
             return stay
-        changed = git.changed_paths(wt)
-        merging = git.merge_in_progress(wt)
-        # A clean worktree means a run already committed before it died.
-        if merging or changed:
-            if _digests(wt) != state.resolution_digest:
-                # Edited since it was shown: verify and ask again.
-                return {
-                    "resolution_decision": None,
-                    "route": "verify_resolution",
-                }
-            if merging:
-                git.commit_merge(wt, merge_message(state))
-            else:
-                git.commit_all(
-                    wt,
-                    f"fix(faber): resolve conflict ({state.current_merge})",
-                    paths=changed,
-                )
+        operation = master_operation(state, "commit_resolution")
+        parent = _resolution_parent(state)
+        if git.commit_operation(wt) != operation:
+            if (
+                not _expected_merge(state, wt)
+                or git.head_commit(wt) != state.resolution_head
+                or git.conflicted_paths(wt)
+                or git.run_git(wt, "write-tree").strip()
+                != state.resolution_tree
+                or git.candidate_tree(wt) != state.resolution_tree
+            ):
+                return {**stay, "route": "verify_resolution"}
+            message = (
+                merge_message(state)
+                if parent
+                else f"fix(faber): resolve conflict ({state.current_merge})"
+            )
+            git.commit_merge(wt, git.with_operation(message, operation))
+        expected = [state.resolution_tree, state.resolution_head]
+        if parent:
+            expected.append(parent)
+        if (
+            git.commit_operation(wt) != operation
+            or git.current_branch(wt) != state.integration_branch
+            or git.run_git(wt, "log", "-1", "--format=%T %P").split()
+            != expected
+            or git.merge_in_progress(wt)
+            or not git.is_clean(wt)
+        ):
+            return _resolution_failed(
+                state, "Could not confirm the approved resolution commit."
+            )
         merged = list(state.merged)
         if state.current_merge and state.current_merge not in merged:
             merged.append(state.current_merge)
@@ -2188,7 +2274,9 @@ def build_master_graph(
         ],
     )
     graph.add_conditional_edges(
-        "prepare_resolution", by_route, ["resolution_agent"]
+        "prepare_resolution",
+        by_route,
+        ["resolution_agent", GATE_MERGE_CONFLICT],
     )
     graph.add_conditional_edges(
         "resolution_agent",
@@ -2208,6 +2296,7 @@ def build_master_graph(
             "verify_resolution",
             "run_unit_tests",
             GATE_CONFLICT_RESOLUTION,
+            GATE_MERGE_CONFLICT,
             END,
         ],
     )

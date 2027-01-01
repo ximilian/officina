@@ -629,14 +629,24 @@ class MasterState(_Model):
     resolution_feedback: str = ""
     resolution_rejects: int = 0
     resolution_can_retry: bool = False
-    resolution_baseline: dict[str, str] = Field(default_factory=dict)
-    resolution_digest: dict[str, str] = Field(default_factory=dict)
+    resolution_base_tree: str = ""
+    resolution_head: str = ""
+    resolution_tree: str = ""
     resolution_problems: list[str] = Field(default_factory=list)
     resolution_diff: str = ""
     verification_decision: HumanDecision | None = None
     recovery: MasterRecovery | None = None
     reconcile_retries: int = 0
     latest_test_result: TestResult | None = None
+
+    @property
+    def resolution_approvable(self) -> bool:
+        return bool(
+            self.resolution_tree
+            and self.latest_test_result
+            and self.latest_test_result.passed
+            and not self.resolution_problems
+        )
 
     integration_decision: HumanDecision | None = None
     verified_commit: str = ""

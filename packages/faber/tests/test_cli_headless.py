@@ -13,8 +13,7 @@ from faber.cli import app
 from faber.paths import ProjectPaths
 from faber.session import master_config
 from faber.state import ArchitecturePlan, TestPlan
-from tests.test_cli_workshop import _cli_suite
-from tests.test_master_graph import _conflicting_builds, _keep_both_sides
+from tests.conftest import cli_suite, conflicting_builds, keep_both_sides
 
 runner = CliRunner()
 SECRET = "sk-headless-secret-value-0123456789"
@@ -32,7 +31,7 @@ def _forbid_prompts(monkeypatch: pytest.MonkeyPatch) -> None:
 def headless(
     project: ProjectPaths, fake_suite, monkeypatch: pytest.MonkeyPatch
 ) -> ProjectPaths:
-    _cli_suite(monkeypatch, project, fake_suite)
+    cli_suite(monkeypatch, project, fake_suite)
     _forbid_prompts(monkeypatch)
     monkeypatch.setenv("OPENAI_API_KEY", SECRET)
     return project
@@ -159,8 +158,8 @@ def test_conflict_is_resolved_and_reviewed_headlessly(
     headless: ProjectPaths, fake_suite
 ) -> None:
     fake_suite.ops = ("add", "mul")
-    _conflicting_builds(fake_suite)
-    _keep_both_sides(fake_suite)
+    conflicting_builds(fake_suite)
+    keep_both_sides(fake_suite, "# review\n" * 450 + "# end\n")
     _start()
     stopped = _doc(_decide("approve"))["gate"]
     assert stopped["name"] == "merge_conflict"
@@ -175,6 +174,8 @@ def test_conflict_is_resolved_and_reviewed_headlessly(
     assert gate["allowed_actions"] == ["approve", "reject", "abort"]
     assert gate["payload"]["outcome"] == "passed"
     assert "VERSION" in gate["payload"]["diff"]
+    assert len(gate["payload"]["diff"]) > 4000
+    assert "+# end" in gate["payload"]["diff"]
 
     result = _decide("approve", "hl", "--gate", "conflict_resolution")
     assert result.exit_code == 10, result.output

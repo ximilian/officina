@@ -51,6 +51,8 @@ from faber.workshop import (
     sandbox_uri,
 )
 from faber.worktree import WorktreeManager, WorktreeSafetyError
+from tests.conftest import NoEngines as _NoEngines
+from tests.conftest import cli_suite as _cli_suite
 from tests.conftest import git, script_architect
 
 runner = CliRunner()
@@ -805,22 +807,6 @@ def _scripted_questionary(
     return asked
 
 
-class _NoEngines:
-    """Stands in for EngineRegistry: no credentials, no providers."""
-
-    def __init__(self, _llm: object) -> None:
-        pass
-
-    def __enter__(self) -> _NoEngines:
-        return self
-
-    def __exit__(self, *_exc: object) -> None:
-        return None
-
-    def preflight(self) -> None:
-        return None
-
-
 def test_run_command_end_to_end(
     project: ProjectPaths, fake_suite, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -1081,15 +1067,6 @@ def test_suspending_at_a_gate_decides_nothing(
     )
     assert _ask_integration(state) is None
     assert picked == [["approve", "abort", "suspend"]]
-
-
-def _cli_suite(monkeypatch: pytest.MonkeyPatch, project, fake_suite) -> None:
-    monkeypatch.chdir(project.root)
-    monkeypatch.setattr("faber.providers.EngineRegistry", _NoEngines)
-    monkeypatch.setattr(
-        "faber.agents.LLMAgentSuite", lambda *a, **k: fake_suite
-    )
-    fake_suite.ops = ("add",)
 
 
 def test_task_infra_pause_offers_only_reverification(

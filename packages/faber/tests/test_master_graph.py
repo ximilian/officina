@@ -19,6 +19,7 @@ from faber.graph import (
     GATE_MERGE_CONFLICT,
     GATE_TASK_APPROVAL,
     GATE_VERIFICATION,
+    Graphs,
     Runtime,
     build_graphs,
     master_graph,
@@ -59,8 +60,10 @@ from faber.tools import WriteRestrictedError
 from tests.conftest import (
     FakeSuite,
     RunnerFaults,
+    conflicting_builds,
     git,
     invoke_tool,
+    keep_both_sides,
     script_architect,
 )
 
@@ -324,7 +327,9 @@ def test_writer_cannot_change_tests_and_approval_binds_commit(
 
 
 def _fail_integration_runs(
-    monkeypatch: pytest.MonkeyPatch, failing: set[int]
+    monkeypatch: pytest.MonkeyPatch,
+    failing: set[int],
+    outcome: TestOutcome = TestOutcome.ASSERTION_FAILURE,
 ) -> list[int]:
     """Make the nth test run in the integration worktree fail; return the runs seen."""
     seen: list[int] = []
@@ -339,7 +344,7 @@ def _fail_integration_runs(
             return TestResult(
                 command=["pytest"],
                 exit_code=1,
-                outcome=TestOutcome.ASSERTION_FAILURE,
+                outcome=outcome,
                 output="1 failed",
             )
         return result
@@ -887,54 +892,12 @@ def _decide(graphs, field: str, action: str, feedback: str = "") -> tuple:
     return tuple(continue_master(graphs, SESSION).next)
 
 
-def _conflicting_builds(fake_suite: FakeSuite) -> None:
-    """Both tasks define VERSION in the shared registry: a real conflict."""
-    original = fake_suite.builder
-
-    def build(task, contracts, plan, feedback, config, audit=None):
-        run = original(task, contracts, plan, feedback, config, audit)
-        tree = Path(config["configurable"]["worktree_path"])
-        content = (tree / "calc/registry.py").read_text()
-        invoke_tool(
-            "write_whole_file",
-            config,
-            filepath="calc/registry.py",
-            content=f'{content}\nVERSION = "{task.task_id}"\n',
-        )
-        return run
-
-    fake_suite.builder = build  # type: ignore[method-assign]
-
-
-def _keep_both_sides(fake_suite: FakeSuite) -> list[str]:
-    instructions: list[str] = []
-
-    def resolve(instruction, config, audit=None):
-        instructions.append(instruction)
-        tree = Path(config["configurable"]["worktree_path"])
-        lines = (tree / "calc/registry.py").read_text().splitlines()
-        markers = ("<<<<<<<", "=======", ">>>>>>>")
-        content = "\n".join(
-            line for line in lines if not line.startswith(markers)
-        )
-        invoke_tool(
-            "write_whole_file",
-            config,
-            filepath="calc/registry.py",
-            content=content + "\n",
-        )
-        return AgentRun(output=None)
-
-    fake_suite.resolution = resolve  # type: ignore[method-assign]
-    return instructions
-
-
 def test_file_conflict_resolution_is_reviewed_before_it_is_committed(
     runtime: Runtime, saver: SqliteSaver, fake_suite: FakeSuite
 ) -> None:
     graphs = build_graphs(runtime, saver)
-    _conflicting_builds(fake_suite)
-    instructions = _keep_both_sides(fake_suite)
+    conflicting_builds(fake_suite)
+    instructions = keep_both_sides(fake_suite)
     start_master(graphs, SESSION, "objective")
     _approve_plan(graphs)
 
@@ -967,7 +930,7 @@ def test_unresolved_proposal_cannot_be_approved_and_abort_drops_the_merge(
 ) -> None:
     graphs = build_graphs(runtime, saver)
     runtime.config.limits.max_resolution_retries = 0
-    _conflicting_builds(fake_suite)
+    conflicting_builds(fake_suite)
     start_master(graphs, SESSION, "objective")
     _approve_plan(graphs)
     integration = Path(_state(graphs).integration_path)
@@ -988,12 +951,13 @@ def test_unresolved_proposal_cannot_be_approved_and_abort_drops_the_merge(
     assert not git(integration, "status", "--porcelain").strip()
 
 
-def test_interrupted_resolution_is_retried_by_resolving_again(
-    runtime: Runtime, saver: SqliteSaver, fake_suite: FakeSuite
+@pytest.mark.parametrize("abort", [False, True])
+def test_interrupted_resolution_recovery(
+    runtime: Runtime, saver: SqliteSaver, fake_suite: FakeSuite, abort: bool
 ) -> None:
     graphs = build_graphs(runtime, saver)
-    _conflicting_builds(fake_suite)
-    instructions = _keep_both_sides(fake_suite)
+    conflicting_builds(fake_suite)
+    instructions = keep_both_sides(fake_suite)
     working = fake_suite.resolution
     fail_once = [True]
 
@@ -1013,9 +977,205 @@ def test_interrupted_resolution_is_retried_by_resolving_again(
     assert paused.recovery is not None
     assert paused.recovery.resume_node == "resolution_agent"
     assert not instructions
+    if abort:
+        wt = Path(paused.integration_path)
+        assert _decide(graphs, "conflict_decision", "abort") == ()
+        assert not master_graph.git.merge_in_progress(wt)
+        assert master_graph.git.is_clean(wt)
+        return
 
     assert _decide(graphs, "conflict_decision", "resolve") == (
         GATE_CONFLICT_RESOLUTION,
+    )
+
+
+@pytest.mark.parametrize(
+    "outcome", [TestOutcome.ASSERTION_FAILURE, TestOutcome.NO_TESTS]
+)
+def test_resolution_needs_passing_tests(
+    runtime: Runtime,
+    saver: SqliteSaver,
+    fake_suite: FakeSuite,
+    monkeypatch: pytest.MonkeyPatch,
+    outcome: TestOutcome,
+) -> None:
+    graphs = build_graphs(runtime, saver)
+    conflicting_builds(fake_suite)
+    keep_both_sides(fake_suite)
+    start_master(graphs, SESSION, "objective")
+    _approve_plan(graphs)
+    _fail_integration_runs(monkeypatch, {1}, outcome)
+    review = (GATE_CONFLICT_RESOLUTION,)
+    assert _decide(graphs, "conflict_decision", "resolve") == review
+    proposed = _state(graphs)
+    assert str(outcome) in " ".join(proposed.resolution_problems)
+    assert _decide(graphs, "resolution_decision", "approve") == review
+    assert master_graph.git.merge_in_progress(Path(proposed.integration_path))
+
+
+@pytest.fixture
+def conflicted_graphs(
+    runtime: Runtime, saver: SqliteSaver, fake_suite: FakeSuite
+) -> Graphs:
+    graphs = build_graphs(runtime, saver)
+    conflicting_builds(fake_suite)
+    start_master(graphs, SESSION, "objective")
+    _approve_plan(graphs)
+    return graphs
+
+
+def test_resolution_requires_recreated_merge(
+    conflicted_graphs: Graphs,
+    fake_suite: FakeSuite,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def fail(cwd: Path, branch: str) -> None:
+        raise master_graph.git.GitError(["merge", branch], 128, "failed")
+
+    monkeypatch.setattr(master_graph.git, "start_merge", fail)
+    assert _decide(conflicted_graphs, "conflict_decision", "resolve") == (
+        GATE_MERGE_CONFLICT,
+    )
+    assert _calls(fake_suite, "resolution") == 0
+
+
+def test_truncated_resolution_cannot_be_approved(
+    conflicted_graphs: Graphs, fake_suite: FakeSuite
+) -> None:
+    graphs = conflicted_graphs
+    keep_both_sides(fake_suite, "# extra\n" * 1100)
+    review = (GATE_CONFLICT_RESOLUTION,)
+    assert _decide(graphs, "conflict_decision", "resolve") == review
+    assert "Diff truncated" in " ".join(_state(graphs).resolution_problems)
+    assert _decide(graphs, "resolution_decision", "approve") == review
+
+
+@pytest.fixture
+def proposed_resolution(
+    conflicted_graphs: Graphs, fake_suite: FakeSuite
+) -> Graphs:
+    keep_both_sides(fake_suite)
+    assert _decide(conflicted_graphs, "conflict_decision", "resolve") == (
+        GATE_CONFLICT_RESOLUTION,
+    )
+    return conflicted_graphs
+
+
+def test_discarded_resolution_is_not_merged(
+    proposed_resolution: Graphs,
+) -> None:
+    graphs = proposed_resolution
+    before = _state(graphs)
+    git(Path(before.integration_path), "merge", "--abort")
+    assert _decide(graphs, "resolution_decision", "approve") == (
+        GATE_MERGE_CONFLICT,
+    )
+    assert _state(graphs).merged == before.merged
+
+
+def test_resolution_index_change_needs_new_review(
+    proposed_resolution: Graphs,
+) -> None:
+    graphs = proposed_resolution
+    proposal = _state(graphs)
+    wt = Path(proposal.integration_path)
+    git(wt, "restore", "--staged", "calc/registry.py")
+    assert _decide(graphs, "resolution_decision", "approve") == (
+        GATE_CONFLICT_RESOLUTION,
+    )
+    assert git(wt, "write-tree").strip() == proposal.resolution_tree
+    assert master_graph.git.head_commit(wt) == proposal.resolution_head
+
+
+def test_resolution_replays_after_commit(
+    proposed_resolution: Graphs, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    graphs = proposed_resolution
+    before = _state(graphs)
+    wt = Path(before.integration_path)
+    commit = master_graph.git.commit_merge
+
+    def crash(cwd: Path, message: str) -> str:
+        commit(cwd, message)
+        raise RuntimeError("after commit")
+
+    monkeypatch.setattr(master_graph.git, "commit_merge", crash)
+    with pytest.raises(RuntimeError, match="after commit"):
+        _decide(graphs, "resolution_decision", "approve")
+    sha = master_graph.git.head_commit(wt)
+    assert tuple(continue_master(graphs, SESSION).next) == (GATE_INTEGRATION,)
+    assert master_graph.git.is_ancestor(wt, sha)
+    assert master_graph.git.is_ancestor(
+        wt, before.tasks[before.current_merge].accepted_commit, sha
+    )
+    assert _state(graphs).merged.count(before.current_merge) == 1
+
+
+@pytest.mark.parametrize("kind", ["interface_violation", "tests_failing"])
+def test_non_merge_resolution_reviews_all_reconciliation_edits(
+    runtime: Runtime,
+    saver: SqliteSaver,
+    fake_suite: FakeSuite,
+    monkeypatch: pytest.MonkeyPatch,
+    kind: str,
+) -> None:
+    fake_suite.ops = ("add",)
+    runtime.config.limits.max_reconcile_retries = 1
+    _fail_integration_runs(
+        monkeypatch, {1, 2} if kind == "tests_failing" else {1}
+    )
+
+    def reconcile(tasks, test_output, config, audit=None):
+        invoke_tool(
+            "write_whole_file",
+            config,
+            filepath="calc/add.py",
+            content="def add():\n    return 0\n",
+        )
+        invoke_tool(
+            "write_whole_file",
+            config,
+            filepath="calc/registry.py",
+            content=(
+                '# baseline edit\ndef register_add() -> str:\n    return "add"\n'
+            ),
+        )
+        return AgentRun(output=None)
+
+    def resolve(instruction, config, audit=None):
+        invoke_tool(
+            "write_whole_file",
+            config,
+            filepath="calc/add.py",
+            content="def add(a: int, b: int) -> int:\n    return b + a\n",
+        )
+        return AgentRun(output=None)
+
+    if kind == "interface_violation":
+        monkeypatch.setattr(fake_suite, "reconciliation", reconcile)
+    monkeypatch.setattr(fake_suite, "resolution", resolve)
+    graphs = build_graphs(runtime, saver)
+    start_master(graphs, SESSION, "objective")
+    _approve_plan(graphs)
+    conflict = _state(graphs).merge_conflict
+    assert conflict and conflict.kind == kind
+    assert _decide(graphs, "conflict_decision", "resolve") == (
+        GATE_CONFLICT_RESOLUTION,
+    )
+    proposal = _state(graphs)
+    assert proposal.resolution_problems == []
+    assert "return b + a" in proposal.resolution_diff
+    if kind == "interface_violation":
+        assert "calc/registry.py" not in conflict.files
+        assert "baseline edit" in proposal.resolution_diff
+    assert _decide(graphs, "resolution_decision", "approve") == (
+        GATE_INTEGRATION,
+    )
+    assert (
+        git(
+            Path(proposal.integration_path), "rev-parse", "HEAD~1^{tree}"
+        ).strip()
+        == proposal.resolution_tree
     )
 
 

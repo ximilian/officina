@@ -90,7 +90,8 @@ run on your machine, *sandbox* commands inside the Workshop, *any* in either. Mu
 | (none) | 1 / 2 | Error / usage error (no JSON); a rejected `--decision` is a usage error |
 
 `gate.headless` is true for `task_approval`, `integration` and `conflict_resolution` (whose payload
-has the task, `kind`, files, failed `problems`, test `outcome` and `diff`); `merge_conflict`
+has the task, `kind`, files, failed `problems`, test `outcome` and `diff`; a truncated diff is
+reported in `problems` with an inspection command and prevents approval); `merge_conflict`
 accepts only `--decision resolve` (when listed) and `abort`, `verification` only `abort`; anything
 else needs an interactive `run`. At `blocked` and `environment` stops `gate` is
 null and `blocked` lists each paused task (`task_id`, `node`, `recovery`, `allowed_actions`,

@@ -979,7 +979,7 @@ def _resolution_lines(payload: dict[str, Any]) -> list[str]:
     lines += [f"- {_clip(str(p))}" for p in payload.get("problems") or []]
     diff = str(payload.get("diff") or "")
     if diff:
-        lines += _fenced(diff[:4000])
+        lines += _fenced(diff)
     return lines
 
 

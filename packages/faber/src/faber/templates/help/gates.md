@@ -176,16 +176,20 @@ module interface when every reported file belongs to the modules of the merged a
 and for failing integration tests (the agent may edit those modules, never the tests). Other causes
 need a person in the worktree. The agent uses the `reconciliation` model, prompt and tools.
 
-Faber checks the proposal (no conflict markers, no other file changed, interfaces intact, unit
-tests run) and stops at `conflict_resolution` with the diff. Nothing is committed yet:
+Faber checks for conflict markers, edits outside the allowed files and broken interfaces, then
+runs the unit suite. `conflict_resolution` shows the proposed commit against the integration HEAD,
+including automatic merge results and earlier reconciliation edits. Diffs over 8,000 characters
+are marked as truncated and block approval. Run the displayed `git diff` in the integration
+worktree to inspect the full change, then request a smaller proposal. Nothing is committed yet:
 
-- `approve` commits it; not offered while a check fails. A worktree edited after it was shown is
-  checked and shown again.
+- `approve` requires passing tests (an empty suite fails) and all checks to pass. Changes to HEAD,
+  the index or worktree require another review. A missing or replaced merge returns to the
+  merge-conflict gate.
 - `reject` with feedback runs the agent again, up to `limits.max_resolution_retries` times.
 - `abort` ends the session and drops an unfinished merge.
 
 An interrupted or paused resolution returns to the merge-conflict gate; `resolve` runs that step
-again.
+again. `abort` here also drops an unfinished resolution merge.
 
 A plan whose stubs break an existing test never reaches this gate. Setup runs
 the suite before committing, and sends such a plan back to the architect with

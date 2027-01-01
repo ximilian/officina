@@ -280,7 +280,10 @@ def test_conflict_is_resolved_and_reviewed_from_chat(world: World) -> None:
         SID,
         "gate",
         gate="conflict_resolution",
-        payload={"task_id": "t-export", "diff": "+VERSION = 2"},
+        payload={
+            "task_id": "t-export",
+            "diff": "+line\n" * 700 + "+VERSION = 2",
+        },
     )
     assert proposal.gate is not None
     proposal.gate.allowed_actions.extend(["approve", "reject", "abort"])

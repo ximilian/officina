@@ -756,7 +756,7 @@ def _gate_actions(node: str, state: MasterState) -> list[str]:
     )
 
     if node == GATE_CONFLICT_RESOLUTION:
-        actions = [] if state.resolution_problems else ["approve"]
+        actions = ["approve"] if state.resolution_approvable else []
         if state.resolution_can_retry:
             actions.append("reject")
         return [*actions, "abort"]
@@ -813,7 +813,7 @@ def _gate_payload(rt: Runtime, state: MasterState, node: str) -> dict[str, Any]:
             "files": list(target.files) if target else [],
             "problems": [text(p) for p in state.resolution_problems],
             "outcome": str(result.outcome) if result else "",
-            "diff": text(state.resolution_diff),
+            "diff": redact(state.resolution_diff, rt.config, rt.paths.root),
         }
 
     if node == GATE_TASK_APPROVAL:

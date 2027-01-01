@@ -410,6 +410,77 @@ def fake_suite() -> FakeSuite:
     return FakeSuite()
 
 
+class NoEngines:
+    """Stands in for EngineRegistry: no credentials, no providers."""
+
+    def __init__(self, _llm: object) -> None:
+        pass
+
+    def __enter__(self) -> NoEngines:
+        return self
+
+    def __exit__(self, *_exc: object) -> None:
+        return None
+
+    def preflight(self) -> None:
+        return None
+
+
+def cli_suite(
+    monkeypatch: pytest.MonkeyPatch,
+    project: ProjectPaths,
+    fake_suite: FakeSuite,
+) -> None:
+    monkeypatch.chdir(project.root)
+    monkeypatch.setattr("faber.providers.EngineRegistry", NoEngines)
+    monkeypatch.setattr(
+        "faber.agents.LLMAgentSuite", lambda *a, **k: fake_suite
+    )
+    fake_suite.ops = ("add",)
+
+
+def conflicting_builds(fake_suite: FakeSuite) -> None:
+    """Both tasks define VERSION in the shared registry: a real conflict."""
+    original = fake_suite.builder
+
+    def build(task, contracts, plan, feedback, config, audit=None):
+        run = original(task, contracts, plan, feedback, config, audit)
+        tree = Path(config["configurable"]["worktree_path"])
+        content = (tree / "calc/registry.py").read_text()
+        invoke_tool(
+            "write_whole_file",
+            config,
+            filepath="calc/registry.py",
+            content=f'{content}\nVERSION = "{task.task_id}"\n',
+        )
+        return run
+
+    fake_suite.builder = build  # type: ignore[method-assign]
+
+
+def keep_both_sides(fake_suite: FakeSuite, extra: str = "") -> list[str]:
+    instructions: list[str] = []
+
+    def resolve(instruction, config, audit=None):
+        instructions.append(instruction)
+        tree = Path(config["configurable"]["worktree_path"])
+        lines = (tree / "calc/registry.py").read_text().splitlines()
+        markers = ("<<<<<<<", "=======", ">>>>>>>")
+        content = "\n".join(
+            line for line in lines if not line.startswith(markers)
+        )
+        invoke_tool(
+            "write_whole_file",
+            config,
+            filepath="calc/registry.py",
+            content=content + "\n" + extra,
+        )
+        return AgentRun(output=None)
+
+    fake_suite.resolution = resolve  # type: ignore[method-assign]
+    return instructions
+
+
 def script_architect(fake_suite: FakeSuite, modes: list[str]) -> None:
     """Each architect call pops a mode: `schema`, `ownership`, `exhausted`
     (ownership-invalid after the tool budget ran out), `exhausted-valid` or
