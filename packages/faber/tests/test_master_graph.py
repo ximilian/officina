@@ -58,6 +58,7 @@ from faber.state import (
 )
 from faber.tools import WriteRestrictedError
 from tests.conftest import (
+    LAUNCH_FAILURE,
     FakeSuite,
     RunnerFaults,
     conflicting_builds,
@@ -1290,6 +1291,132 @@ def test_final_verification_rejects_test_side_effects(
     assert git(integration, "rev-parse", "HEAD") == head
     assert _calls(fake_suite, "technical_writer") == 1
     assert _state(graphs).verified_commit == head.strip()
+
+
+def _replan_conflict(graphs, feedback: str = "drop the registry stub") -> tuple:
+    apply_gate_decision(
+        graphs,
+        SESSION,
+        "conflict_decision",
+        HumanDecision(action="replan", feedback=feedback),
+    )
+    assert tuple(master_snapshot(graphs, SESSION).next) == (
+        GATE_MERGE_CONFLICT,
+    )
+    return tuple(continue_master(graphs, SESSION).next)
+
+
+def test_paused_setup_is_replanned_with_the_failure_and_instructions(
+    runtime: Runtime,
+    saver: SqliteSaver,
+    fake_suite: FakeSuite,
+    runner_faults: RunnerFaults,
+) -> None:
+    graphs = build_graphs(runtime, saver)
+    root = runtime.paths.root
+    base = git(root, "rev-parse", "HEAD")
+    runner_faults.anywhere = True
+    runner_faults.infra_on = {1}
+    start_master(graphs, SESSION, "objective")
+    _approve_plan(graphs)
+    paused = _state(graphs)
+    assert paused.recovery is not None
+    assert paused.recovery.resume_node == "phase_setup"
+    assert tuple(master_snapshot(graphs, SESSION).next) == (
+        GATE_MERGE_CONFLICT,
+    )
+
+    # A different plan: the stale PENDING records of the first one stay behind.
+    fake_suite.ops = ("mul",)
+    assert _replan_conflict(graphs) == (GATE_TASK_APPROVAL,)
+
+    revised = _state(graphs)
+    assert revised.recovery is None and revised.merge_conflict is None
+    assert revised.setup_attempts == 0
+    assert revised.phase is MasterPhase.AWAITING_APPROVAL
+    assert [t.task_id for t in revised.plan.tasks] == ["t-mul"]
+    feedback = _architect_feedback(fake_suite)[-1]
+    assert "drop the registry stub" in feedback
+    assert LAUNCH_FAILURE in feedback
+    assert fake_suite.previous_plans[-1] is not None
+    assert git(root, "rev-parse", "HEAD") == base
+
+    _approve_plan(graphs)
+    assert tuple(master_snapshot(graphs, SESSION).next) == (GATE_INTEGRATION,)
+    final = _state(graphs)
+    assert final.merged == ["t-mul"]
+    assert _calls(fake_suite, "builder") == 1
+    setup = runtime.paths.setup_worktree(SESSION)
+    assert git(setup, "status", "--porcelain") == ""
+
+
+def test_replanned_setup_starts_from_a_restored_worktree(
+    runtime: Runtime,
+    saver: SqliteSaver,
+    fake_suite: FakeSuite,
+    runner_faults: RunnerFaults,
+) -> None:
+    graphs = build_graphs(runtime, saver)
+    fake_suite.ops = ("add",)
+    runner_faults.anywhere = True
+    runner_faults.mutate_on = {
+        1: lambda cwd: (cwd / "calc" / "stray.py").write_text("x = 1\n")
+    }
+    start_master(graphs, SESSION, "objective")
+    _approve_plan(graphs)
+    paused = _state(graphs)
+    assert paused.recovery is not None
+    assert paused.recovery.kind is RecoveryKind.TEST_MUTATION
+    assert paused.recovery.resume_node == "phase_setup"
+    setup = runtime.paths.setup_worktree(SESSION)
+    assert (setup / "calc" / "stray.py").is_file()
+
+    assert _replan_conflict(graphs) == (GATE_TASK_APPROVAL,)
+    assert git(setup, "status", "--porcelain") == ""
+    assert "calc/stray.py" in _architect_feedback(fake_suite)[-1]
+
+    _approve_plan(graphs)
+    assert tuple(master_snapshot(graphs, SESSION).next) == (GATE_INTEGRATION,)
+
+
+@pytest.mark.parametrize("feedback", ["", "  "])
+def test_replan_needs_instructions(
+    runtime: Runtime,
+    saver: SqliteSaver,
+    fake_suite: FakeSuite,
+    runner_faults: RunnerFaults,
+    feedback: str,
+) -> None:
+    graphs = build_graphs(runtime, saver)
+    runner_faults.anywhere = True
+    runner_faults.infra_on = {1}
+    start_master(graphs, SESSION, "objective")
+    _approve_plan(graphs)
+
+    assert _replan_conflict(graphs, feedback) == (GATE_MERGE_CONFLICT,)
+    assert _state(graphs).recovery is not None
+    assert _calls(fake_suite, "software_architect") == 1
+
+
+def test_replan_is_refused_outside_a_paused_setup(
+    runtime: Runtime,
+    saver: SqliteSaver,
+    fake_suite: FakeSuite,
+    runner_faults: RunnerFaults,
+) -> None:
+    graphs = build_graphs(runtime, saver)
+    fake_suite.ops = ("add",)
+    runner_faults.only_in = runtime.paths.integration_worktree(SESSION)
+    runner_faults.infra_on = {1}
+    start_master(graphs, SESSION, "objective")
+    _approve_plan(graphs)
+    paused = _state(graphs)
+    assert paused.recovery is not None
+    assert paused.recovery.resume_node == "run_unit_tests"
+
+    assert _replan_conflict(graphs) == (GATE_MERGE_CONFLICT,)
+    assert _state(graphs).recovery == paused.recovery
+    assert _calls(fake_suite, "software_architect") == 1
 
 
 def test_interrupted_writer_requires_explicit_retry(

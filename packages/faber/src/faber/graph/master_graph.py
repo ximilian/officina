@@ -99,6 +99,7 @@ GATE_CONFLICT_RESOLUTION = "gate_human_conflict_resolution"
 RESOLUTION_NODES = ("resolution_agent", "verify_resolution")
 _RESOLVABLE = ("file_conflict", "interface_violation", "tests_failing")
 MAX_DIFF_CHARS = 8000
+MAX_SETUP_FAILURE_CHARS = 4000
 MASTER_GATES = (
     GATE_CONFLICT_RESOLUTION,
     GATE_TASK_APPROVAL,
@@ -176,6 +177,57 @@ def integration_pause(
         "recovery": MasterRecovery(kind=kind, resume_node=node),
         "route": GATE_MERGE_CONFLICT,
     }
+
+
+def setup_paused(state: MasterState) -> bool:
+    """Whether the pending pause is the setup verification (stubs or base)."""
+    return (
+        state.recovery is not None
+        and state.recovery.resume_node == "phase_setup"
+    )
+
+
+def setup_failure_text(state: MasterState) -> str:
+    """Why setup paused, with the test output the pause reason omits.
+
+    The pause reason ends with advice for someone at a shell ("restore the
+    candidate", "fix language.test_command"), which is wrong for a re-plan
+    or a chat reader, so the cause is rebuilt from the evidence instead.
+    """
+    conflict = state.merge_conflict
+    result = state.latest_test_result
+    output = result.output if result else ""
+    recovery = state.recovery
+    if recovery is None or not output:
+        return (conflict.details if conflict else "")[-MAX_SETUP_FAILURE_CHARS:]
+    if recovery.kind is RecoveryKind.TEST_MUTATION:
+        files = ", ".join(conflict.files) if conflict else ""
+        head = f"The test run changed the repository ({files})."
+    else:
+        head = "The test command could not run."
+    return f"{head}\n\n{output}"[-MAX_SETUP_FAILURE_CHARS:]
+
+
+def setup_replan_feedback(state: MasterState, instructions: str) -> str:
+    """What the architect needs to revise a plan whose setup paused."""
+    return "\n".join(
+        [
+            "Verifying the stubs of the approved plan on the setup branch "
+            "paused with the failure below.",
+            "",
+            "Human instructions:",
+            instructions.strip(),
+            "",
+            "Failure output:",
+            "```",
+            setup_failure_text(state),
+            "```",
+            "",
+            "Revise the previous plan (attached) so that its contracts, file "
+            "ownership and tests no longer cause this failure. Keep what the "
+            "failure does not involve unchanged.",
+        ]
+    )
 
 
 def conflict_hunks(root: Path, files: list[str]) -> dict[str, str]:
@@ -1589,6 +1641,32 @@ def build_master_graph(
         wt = Path(
             (recovery.worktree if recovery else "") or state.integration_path
         )
+        if decision.action == "replan":
+            if not setup_paused(state) or not decision.feedback.strip():
+                return {"conflict_decision": None, "route": GATE_MERGE_CONFLICT}
+            # A re-plan reuses the setup branch, which must sit at the
+            # planning base without stray edits (a test run may have left
+            # some). The base branch is never touched.
+            if wt.is_dir():
+                git.restore_paths(wt, git.changed_paths(wt))
+            return {
+                "conflict_decision": None,
+                "merge_conflict": None,
+                "recovery": None,
+                "latest_test_result": None,
+                "test_plans": [],
+                "rejected_test_plans": [],
+                "plan_feedback": setup_replan_feedback(
+                    state, decision.feedback
+                ),
+                "plan_attempts": 0,
+                "plan_exhausted_retries": 0,
+                "plan_diagnostics": "",
+                "setup_attempts": 0,
+                "task_approval": None,
+                "phase": MasterPhase.PLANNING,
+                "route": "software_architect",
+            }
         if decision.action == "resolve" and recovery is None:
             if not resolvable(state):
                 return {"conflict_decision": None, "route": GATE_MERGE_CONFLICT}
@@ -2262,6 +2340,7 @@ def build_master_graph(
         by_route,
         [
             "phase_setup",
+            "software_architect",
             "run_unit_tests",
             "final_verification",
             "reconciliation_agent",

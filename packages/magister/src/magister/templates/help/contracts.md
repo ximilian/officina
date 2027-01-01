@@ -10,7 +10,7 @@ the `officina-pacta` package, which depends on Pydantic only.
 | --- | --- |
 | `faber run -s <id> --objective-file <f> --non-interactive` | Start a session |
 | `faber run -s <id> --non-interactive` | Continue a session |
-| `faber run -s <id> --decision <action> --gate <task_approval\|integration\|blocked\|merge_conflict\|verification\|conflict_resolution> [--task T] [--feedback-file F]` | Answer a gate |
+| `faber run -s <id> --decision <action> --gate <task_approval\|integration\|blocked\|merge_conflict\|verification\|conflict_resolution> [--task T] [--feedback-file F]` | Answer a gate (`merge_conflict` takes `resolve`, `resume`, `abort` and, for a failed setup, `replan` with `--feedback-file`) |
 | `faber status -s <id> --json` | Where a session stopped |
 | `faber doctor -s <id> --export --json` | Redacted findings for chat |
 | `faber reset -s <id> -y`, `faber gc -y` | Restart a ticket, clean up after integration |

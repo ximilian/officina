@@ -398,6 +398,25 @@ class Magister:
             # A paused step, not a task; Faber refuses a real conflict.
             self.post(session, f"{event.sender_name}: resume → Faber …")
             return self._dispatch(session, "merge_conflict", "resume")
+        if gate and gate.name == "merge_conflict" and action == "replan":
+            if "replan" not in gate.allowed_actions:
+                raise Denied(
+                    "replan is only possible when setup failed; allowed: "
+                    f"{', '.join(gate.allowed_actions)}"
+                )
+            instructions = human_text(event, ticket_id)
+            if not instructions:
+                raise Denied("`replan` needs instructions after the command")
+            feedback_file = self._write(
+                ticket_id, "setup-replan.md", instructions
+            )
+            self.post(session, f"{event.sender_name}: replan → Faber …")
+            return self._dispatch(
+                session,
+                "merge_conflict",
+                "replan",
+                feedback_file=feedback_file,
+            )
         blocked = self._status(session).blocked
         if task_id is None and len(blocked) == 1:
             task_id = blocked[0].task_id
@@ -913,6 +932,7 @@ def status_brief(document: dict[str, Any]) -> dict[str, Any]:
         "gate": gate.get("name"),
         "allowed_actions": gate.get("allowed_actions", []),
         "conflict": _conflict_brief(gate),
+        "error": _error_brief(str(document.get("error") or "")),
         "blocked": [
             {
                 "task_id": b.get("task_id"),
@@ -932,17 +952,30 @@ def status_brief(document: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _error_brief(error: str) -> str:
+    error = error.strip()
+    if len(error) <= MAX_CONFLICT_DETAILS:
+        return error
+    return f"{error[:500]}\n…\n{error[-(MAX_CONFLICT_DETAILS - 503) :]}"
+
+
 def _conflict_brief(gate: dict[str, Any]) -> dict[str, Any] | None:
     # Only this gate: the verification payload's details are test output.
     if gate.get("name") != "merge_conflict":
         return None
     payload = gate.get("payload") or {}
     details = str(payload.get("details") or "").strip()
+    kind = str(payload.get("kind") or "")
     if len(details) > MAX_CONFLICT_DETAILS:
-        details = details[: MAX_CONFLICT_DETAILS - 1] + "…"
+        # A paused step's details are test output: the errors are at its end.
+        details = (
+            "…" + details[-(MAX_CONFLICT_DETAILS - 1) :]
+            if kind == "verification_paused"
+            else details[: MAX_CONFLICT_DETAILS - 1] + "…"
+        )
     return {
         "task_id": str(payload.get("task_id") or ""),
-        "kind": str(payload.get("kind") or ""),
+        "kind": kind,
         "files": [_clip(str(f), 200) for f in payload.get("files") or []][:20],
         "details": details,
     }
@@ -995,6 +1028,8 @@ def _stop_message(
     if brief["gate"]:
         head += f" at `{brief['gate']}`"
     lines = [head]
+    if brief["error"]:
+        lines += _fenced(brief["error"])
     if brief["tasks"]:
         lines.append(
             "Tasks: "
@@ -1011,7 +1046,18 @@ def _stop_message(
     lines += code
     if brief["gate"] == "merge_conflict":
         kind = (brief["conflict"] or {}).get("kind")
-        if kind in ("verification_paused", "agent_interrupted"):
+        if "replan" in brief["allowed_actions"]:
+            lines.append(
+                "Setup failed: the test run could not judge the plan's stubs "
+                "(details above). Approvers: reply `replan <instructions>` "
+                "to have the architect revise the plan, `resume` to run "
+                "setup again unchanged (only for a transient failure) or "
+                "`abort`. If the error is already on the base branch (not "
+                "caused by the plan), `replan` cannot help: reply `abort`, "
+                "get the fix committed to the base branch, then run "
+                f"`run {session.ticket_id} --restart`."
+            )
+        elif kind in ("verification_paused", "agent_interrupted"):
             resume = "resume" in brief["allowed_actions"]
             lines.append(
                 "Faber paused a step; this is not a merge conflict. Approvers: "

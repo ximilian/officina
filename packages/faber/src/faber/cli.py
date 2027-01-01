@@ -495,7 +495,7 @@ def _ask_task_approval(
 
 
 def _conflict_panel(state: MasterState) -> tuple[Panel, list[str]]:
-    from faber.graph.master_graph import resolvable
+    from faber.graph.master_graph import resolvable, setup_paused
     from faber.state import RecoveryKind
 
     conflict = state.merge_conflict
@@ -535,10 +535,18 @@ def _conflict_panel(state: MasterState) -> tuple[Panel, list[str]]:
             f"Resume re-runs {recovery.resume_node}; nothing is "
             "committed for you."
         )
-        return Panel(body, title="Verification paused", border_style="red"), [
-            "resume",
-            "abort",
-        ]
+        choices = ["resume", "abort"]
+        if setup_paused(state):
+            body += (
+                "\nReplan sends your instructions and this failure to the "
+                "architect for a revised plan. It cannot help if the error "
+                "is on the base branch itself: commit the fix there and "
+                "start the session again."
+            )
+            choices.insert(1, "replan")
+        return Panel(body, title="Verification paused", border_style="red"), (
+            choices
+        )
     task_id = conflict.task_id if conflict else state.current_merge
     task_record = state.tasks.get(task_id) if task_id else None
     worktree = state.integration_path
@@ -593,7 +601,14 @@ def _ask_merge_conflict(state: MasterState) -> HumanDecision | None:
             )
         )
     action = _select_action("Action:", choices)
-    return HumanDecision(action=action) if action else None
+    if not action:
+        return None
+    feedback = ""
+    if action == "replan":
+        feedback = _ask_feedback("Instructions for the architect:")
+        if not feedback or not feedback.strip():
+            return None
+    return HumanDecision(action=action, feedback=feedback)
 
 
 def _ask_integration(
@@ -799,6 +814,7 @@ def _gate_payload(rt: Runtime, state: MasterState, node: str) -> dict[str, Any]:
         GATE_MERGE_CONFLICT,
         GATE_TASK_APPROVAL,
     )
+    from faber.graph.master_graph import setup_failure_text, setup_paused
 
     def text(value: str) -> str:
         return redact(value, rt.config, rt.paths.root)[-_MAX_DETAIL_CHARS:]
@@ -839,6 +855,8 @@ def _gate_payload(rt: Runtime, state: MasterState, node: str) -> dict[str, Any]:
     if node == GATE_MERGE_CONFLICT and conflict:
         payload["kind"] = conflict.kind
         payload["hunks"] = {p: text(h) for p, h in conflict.hunks.items()}
+        if setup_paused(state):
+            payload["details"] = text(setup_failure_text(state))
     if node != GATE_MERGE_CONFLICT:
         result = state.latest_test_result
         payload["outcome"] = str(result.outcome) if result else ""
@@ -919,6 +937,12 @@ def _status_document(
         ],
         "usage": {"cost_usd": cost},
     }
+    if stop == "aborted" and state.error:
+        error = redact(state.error, rt.config, rt.paths.root)
+        if len(error) > _MAX_DETAIL_CHARS:
+            # The explanation leads and the compiler errors close it.
+            error = f"{error[:600]}\n…\n{error[-3000:]}"
+        document["error"] = error
     if stop == "gate":
         document["gate"] = {
             "name": _gate_name(node),
@@ -1003,7 +1027,7 @@ def _apply_headless_decision(
         allowed = [
             a
             for a in _gate_actions(node, state)
-            if a in ("resolve", "abort")
+            if a in ("resolve", "replan", "abort")
             or (a == "resume" and state.recovery is not None)
         ]
         if "abort" not in allowed:
@@ -1012,15 +1036,16 @@ def _apply_headless_decision(
         raise typer.BadParameter(
             f"no headless gate is pending (at {node or 'finished'}); "
             "only task_approval, integration, conflict_resolution and blocked "
-            "accept --decision, merge_conflict only resolve, abort and the "
-            "resume of a pause, verification only abort"
+            "accept --decision, merge_conflict only resolve, abort, the "
+            "resume of a pause and the replan of a paused setup, "
+            "verification only abort"
         )
     if action not in allowed:
         raise typer.BadParameter(
             f"{action!r} is not allowed at {_gate_name(node)}; "
             f"allowed: {', '.join(allowed)}"
         )
-    if action in ("reject", "retry") and not feedback:
+    if action in ("reject", "retry", "replan") and not feedback:
         raise typer.BadParameter(f"--decision {action} needs --feedback-file")
     decision = HumanDecision.model_validate(
         {"action": action, "feedback": feedback}

@@ -13,7 +13,13 @@ from faber.cli import app
 from faber.paths import ProjectPaths
 from faber.session import master_config
 from faber.state import ArchitecturePlan, TestPlan
-from tests.conftest import cli_suite, conflicting_builds, keep_both_sides
+from tests.conftest import (
+    LAUNCH_FAILURE,
+    cli_suite,
+    conflicting_builds,
+    git,
+    keep_both_sides,
+)
 
 runner = CliRunner()
 SECRET = "sk-headless-secret-value-0123456789"
@@ -197,6 +203,67 @@ def test_paused_setup_is_resumed_headlessly(
 
     assert result.exit_code == 10, result.output
     assert _doc(result)["gate"]["name"] == "integration"
+
+
+def test_paused_setup_is_replanned_headlessly(
+    headless: ProjectPaths, fake_suite, runner_faults, tmp_path: Path
+) -> None:
+    runner_faults.anywhere = True
+    runner_faults.infra_on = {1}
+    _start()
+    gate = _doc(_decide("approve"))["gate"]
+    assert gate["allowed_actions"] == ["resume", "replan", "abort"]
+    assert LAUNCH_FAILURE in gate["payload"]["details"]
+
+    before = _checkpoint(headless, "hl")
+    assert _decide("replan").exit_code == 2
+    assert _checkpoint(headless, "hl") == before
+
+    result = _decide(
+        "replan",
+        "hl",
+        "--gate",
+        "merge_conflict",
+        "--feedback-file",
+        _feedback(tmp_path, "keep the stubs out of the registry"),
+    )
+
+    assert result.exit_code == 10, result.output
+    assert _doc(result)["gate"]["name"] == "task_approval"
+    architect = [c for c in fake_suite.calls if c[0] == "software_architect"]
+    assert "keep the stubs out of the registry" in architect[-1][1]
+    assert LAUNCH_FAILURE in architect[-1][1]
+    assert _doc(_decide("approve"))["gate"]["name"] == "integration"
+
+
+def test_replan_is_not_offered_at_other_conflicts(
+    headless: ProjectPaths, fake_suite, tmp_path: Path
+) -> None:
+    fake_suite.ops = ("add", "mul")
+    conflicting_builds(fake_suite)
+    _start()
+    gate = _doc(_decide("approve"))["gate"]
+    assert "replan" not in gate["allowed_actions"]
+    before = _checkpoint(headless, "hl")
+    result = _decide(
+        "replan", "hl", "--feedback-file", _feedback(tmp_path, "try again")
+    )
+    assert result.exit_code == 2
+    assert _checkpoint(headless, "hl") == before
+
+
+def test_aborted_status_says_why(headless: ProjectPaths) -> None:
+    root = headless.root
+    (root / "tests" / "conftest.py").write_text("import removed_module\n")
+    git(root, "add", "-A")
+    git(root, "commit", "-q", "-m", "stale conftest")
+    _start()
+
+    result = _decide("approve")
+
+    assert result.exit_code == 13, result.output
+    error = _doc(result)["error"]
+    assert "cannot run" in error and "removed_module" in error
 
 
 def test_reject_reruns_architect_with_feedback(

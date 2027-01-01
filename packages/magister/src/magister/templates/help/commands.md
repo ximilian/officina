@@ -16,7 +16,7 @@ session's thread the ticket id can be left out. *Approver* commands are refused 
 | `abort` | approver | Abort the session at the plan, `merge_conflict`, `conflict_resolution` or `verification` gate, or while blocked |
 | `retry [task] <guidance>` | approver | Retry a blocked task with the guidance (`--gate blocked --task …`) |
 | `resume [task]` | approver | Re-run the paused step of a blocked task, or of the session at `merge_conflict`, after a fix |
-| `replan <guidance>` | approver | Send a blocked session back to planning |
+| `replan <guidance>` | approver | Send a blocked session back to planning; also the answer to a failed setup at `merge_conflict` (`--decision replan`, the instructions and the failure output go to the architect; the guidance is required) |
 | `diagnose` | anyone | Post the redacted `faber doctor --export --json` findings |
 | `address-pr <ticket>` | approver | Run `faber review-fix` on the PR's review comments and push a validated fix |
 | `status [ticket]` | anyone | Magister's record of the session and Faber's last stop |

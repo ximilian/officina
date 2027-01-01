@@ -381,7 +381,9 @@ class Roadblock(_Model):
 
 
 class HumanDecision(_Model):
-    action: Literal["approve", "reject", "resume", "retry", "resolve", "abort"]
+    action: Literal[
+        "approve", "reject", "resume", "retry", "resolve", "replan", "abort"
+    ]
     feedback: str = ""
 
 

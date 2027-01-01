@@ -12,8 +12,8 @@ and blocked-task (`blocked`) gates can be
 answered this way; the actions are the ones listed below for each gate, and `reject` needs
 feedback. At `blocked`, `--task <id>` picks the task (needed when several are blocked) and the
 actions are the ones `run --resume` offers for it, except `suspend` and `sync-base`. The
-merge-conflict gate accepts only `resolve`, `abort` and the `resume` of a paused step, the
-verification gate only `abort`;
+merge-conflict gate accepts only `resolve`, `abort`, the `resume` of a paused step and the
+`replan` of a paused setup (`--feedback-file` required), the verification gate only `abort`;
 fixing either by hand stays interactive
 (`faber run`). See `faber help commands` for the exit codes and JSON; `faber doctor --json` gives the diagnosis as JSON.
 
@@ -195,6 +195,18 @@ again. `abort` here also drops an unfinished resolution merge.
 A plan whose stubs break an existing test never reaches this gate. Setup runs
 the suite before committing, and sends such a plan back to the architect with
 the offending tests listed (`faber help workflow`).
+
+### Paused setup
+
+When the suite cannot be judged while setup verifies the stubs (the test command cannot start, or a
+test run changed the repository), the gate shows the step `phase_setup` and the failure output.
+`resume` re-runs the same verification. `replan` (only offered here; it needs instructions, in
+`--feedback-file` headlessly) sends your instructions and the bounded failure output to the
+architect together with the previous plan, clears the pause, restores the setup worktree to the
+planning base and returns to plan approval with the revised plan. It cannot help when the error is
+on the base branch itself (the plan did not cause it): abort, commit the fix on the base branch
+(Faber never writes it) and start the session again. Setup aborts on its own, with the error in
+`state.error`, when the existing suite fails before any test runs (for example a compile error).
 
 ## 4. Integration gate
 

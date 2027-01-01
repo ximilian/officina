@@ -1240,6 +1240,33 @@ def test_integration_infra_pause_is_presented_as_verification(
     assert "Session cli-int finished" in result.output
 
 
+def test_paused_setup_offers_replan_with_instructions(
+    project: ProjectPaths,
+    fake_suite,
+    runner_faults,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _cli_suite(monkeypatch, project, fake_suite)
+    runner_faults.anywhere = True
+    runner_faults.infra_on = {1}
+    offered: list[str] = []
+    _scripted_questionary(
+        monkeypatch,
+        {
+            "Approve the task plan?": "approve",
+            "Action:": lambda choices: (offered.extend(choices), "replan")[1],
+            "Approve integration?": "approve",
+        },
+        text="stub fewer modules",
+    )
+    result = runner.invoke(app, ["run", "-s", "cli-setup", "-o", "Add"])
+    assert result.exit_code == 0, result.output
+    assert offered == ["resume", "replan", "abort", "suspend"]
+    assert "Session cli-setup finished" in result.output
+    architect = [c for c in fake_suite.calls if c[0] == "software_architect"]
+    assert "stub fewer modules" in architect[-1][1]
+
+
 def test_planning_failure_gate_offers_retry(
     project: ProjectPaths, fake_suite, monkeypatch: pytest.MonkeyPatch
 ) -> None:

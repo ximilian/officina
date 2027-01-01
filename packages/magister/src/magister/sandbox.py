@@ -95,6 +95,7 @@ class FaberStatus(_Lenient):
     integration: Integration | None = None
     tasks: list[TaskRow] = Field(default_factory=list)
     usage: StatusUsage = Field(default_factory=StatusUsage)
+    error: str = ""
 
 
 class Finding(_Lenient):

@@ -331,6 +331,86 @@ def test_paused_step_is_resumed_from_chat(world: World) -> None:
     assert world.sandbox.decisions[-1][1:3] == ("merge_conflict", "resume")
 
 
+def _paused_setup(world: World, details: str = "e: Theme.kt:3") -> None:
+    _start(world)
+    paused = status(
+        SID,
+        "gate",
+        gate="merge_conflict",
+        payload={"kind": "verification_paused", "details": details},
+    )
+    assert paused.gate is not None
+    paused.gate.allowed_actions.extend(["resume", "replan", "abort"])
+    world.sandbox.answers.append(paused)
+    world.magister.decide_plan(event("approve"), "PROJ-1", "approve")
+
+
+def test_paused_setup_stop_tells_chat_what_to_reply(world: World) -> None:
+    tail = "e: Theme.kt:3: Conflicting declarations: val Theme"
+    _paused_setup(world, "noise\n" * 400 + tail)
+
+    message = world.chat.posts[-1][2]
+    assert tail in message
+    for reply in ("`replan <instructions>`", "`resume`", "`abort`"):
+        assert reply in message
+    assert "base branch" in message
+    assert "`run PROJ-1 --restart`" in message
+    assert "sandbox" not in message
+
+
+def test_paused_setup_is_replanned_from_chat(world: World) -> None:
+    _paused_setup(world)
+    world.sandbox.answers.append(status(SID, "gate", gate="task_approval"))
+
+    world.magister.resume_blocked(
+        event("replan drop the Theme stub"), "PROJ-1", "replan"
+    )
+
+    assert world.sandbox.decisions[-1][1:3] == ("merge_conflict", "replan")
+    assert world.sandbox.feedback[-1] == "drop the Theme stub"
+    assert world.store.get("PROJ-1").status is Status.PLAN_REVIEW  # type: ignore[union-attr]
+
+
+def test_replan_of_a_paused_setup_is_checked(world: World) -> None:
+    _paused_setup(world)
+    decisions = len(world.sandbox.decisions)
+    with pytest.raises(Denied, match="needs instructions"):
+        world.magister.resume_blocked(event("replan"), "PROJ-1", "replan")
+    with pytest.raises(Denied, match="not allowed"):
+        world.magister.resume_blocked(
+            event("replan x", sender=STRANGER), "PROJ-1", "replan"
+        )
+    assert len(world.sandbox.decisions) == decisions
+
+
+def test_replan_is_refused_at_other_conflicts(world: World) -> None:
+    _start(world)
+    offered = status(SID, "gate", gate="merge_conflict")
+    assert offered.gate is not None
+    offered.gate.allowed_actions.extend(["resume", "resolve", "abort"])
+    world.sandbox.answers.append(offered)
+    world.magister.decide_plan(event("approve"), "PROJ-1", "approve")
+    decisions = len(world.sandbox.decisions)
+
+    with pytest.raises(Denied, match="only possible when setup failed"):
+        world.magister.resume_blocked(event("replan x"), "PROJ-1", "replan")
+    assert len(world.sandbox.decisions) == decisions
+
+
+def test_abort_reason_reaches_chat(world: World) -> None:
+    _start(world)
+    aborted = status(SID, "aborted").model_copy(
+        update={"error": "cannot run: fix main\n" + "x" * 5000 + "Theme.kt"}
+    )
+    world.sandbox.answers.append(aborted)
+    result = world.magister.decide_plan(event("approve"), "PROJ-1", "approve")
+
+    message = world.chat.posts[-1][2]
+    assert "cannot run: fix main" in message
+    assert "Theme.kt" in message
+    assert len(result["error"]) <= 1500
+
+
 # ------------------------------------------------------------ blocked
 
 

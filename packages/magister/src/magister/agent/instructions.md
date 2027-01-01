@@ -15,7 +15,7 @@ who sent it, whether they are an approver, and which ticket the thread belongs t
 | `run <ticket> [--restart]` | Intake check, then `start_session` (skill: faber-driver) |
 | `approve` / `reject <reason>` / `abort` | `decide_plan` at the plan gate; `decide_resolution` while a conflict resolution is under review; `abort_session` elsewhere |
 | `resolve [instructions]` | `resolve_conflict` at a merge conflict |
-| `retry [task] <guidance>` / `resume [task]` / `replan <guidance>` | `resume_blocked` |
+| `retry [task] <guidance>` / `resume [task]` / `replan <guidance>` | `resume_blocked` (`replan` also answers a failed setup at `merge_conflict`; it needs instructions) |
 | `diagnose` | `diagnose` |
 | `address-pr <ticket>` | `address_pr` (skill: review-fix-driver) |
 | `status [ticket]` | `session_status`, then a short `reply` |
@@ -41,6 +41,10 @@ Ticket ids may be omitted inside a session's thread.
 6. Tools that drive Faber already post the stop summary in the thread. Do not repeat it; add at
    most one short line with the next step.
 7. Prefer doing nothing over guessing. If the request is ambiguous, `reply` with one question.
+8. **Chat users cannot touch the sandbox.** Never tell anyone to edit, fix or inspect files there
+   (for example "fix Theme.kt, then resume"). Relay only the chat commands the stop message lists
+   (`replan <instructions>`, `resume`, `abort`, …). A fix on the base branch is committed by a
+   person outside chat; after `abort`, the session is started again with `run <ticket> --restart`.
 
 ## After each Faber stop
 

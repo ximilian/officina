@@ -21,7 +21,7 @@ run on your machine, *sandbox* commands inside the Workshop, *any* in either. Mu
 | | `-o, --objective <text>` | asked for a new session | Feature goal for a new session |
 | | `--objective-file <file>` | | Read the objective of a new session from a UTF-8 file (at most 64 KiB, not empty). Cannot be combined with `-o`; fails if the session already exists |
 | | `--non-interactive` | off | Never prompt (not even for a missing session id or objective). Runs to the next stop, prints the `status --json` document on stdout (human output goes to stderr) and exits with the code of the stop (table below). Gates are never answered |
-| | `--decision <action>` | | Answer the pending `task_approval`, `integration`, `conflict_resolution` or `blocked` gate without a prompt, then drive as `--non-interactive`; `merge_conflict` takes `resolve`, `abort` and the `resume` of a paused step, `verification` only `abort`. Needs an existing session; implies `--non-interactive`. The action must be in the gate's `allowed_actions` (for `blocked`: the task's entry in `blocked[]`), else exit 2 and nothing changes. At `blocked` it acts on one task as `run --resume` would (`resume`, `retry`, `replan`, `abort`); `retry` is the explicit authorization an interrupted agent run needs |
+| | `--decision <action>` | | Answer the pending `task_approval`, `integration`, `conflict_resolution` or `blocked` gate without a prompt, then drive as `--non-interactive`; `merge_conflict` takes `resolve`, `abort`, the `resume` of a paused step and the `replan` of a paused setup (needs `--feedback-file`), `verification` only `abort`. Needs an existing session; implies `--non-interactive`. The action must be in the gate's `allowed_actions` (for `blocked`: the task's entry in `blocked[]`), else exit 2 and nothing changes. At `blocked` it acts on one task as `run --resume` would (`resume`, `retry`, `replan`, `abort`); `retry` is the explicit authorization an interrupted agent run needs |
 | | `--gate <name>` | | With `--decision`: exit 2, nothing changed, unless this is the pending gate (`task_approval`, `integration`, `blocked`, `merge_conflict`, `verification`, `conflict_resolution`; guards against answering a stale gate) |
 | | `--feedback-file <file>` | | With `--decision`: UTF-8 feedback (at most 64 KiB); required for `reject` and for `retry` at `task_approval`, optional guidance for `retry` and `replan` at `blocked` |
 | | `--task <id>` | the only blocked task | With `--decision` at the `blocked` gate: the task to answer; required when several are blocked |
@@ -92,16 +92,17 @@ run on your machine, *sandbox* commands inside the Workshop, *any* in either. Mu
 `gate.headless` is true for `task_approval`, `integration` and `conflict_resolution` (whose payload
 has the task, `kind`, files, failed `problems`, test `outcome` and `diff`; a truncated diff is
 reported in `problems` with an inspection command and prevents approval); `merge_conflict`
-accepts only `--decision resolve` and `resume` (when listed and the stop is a paused step) and
-`abort`, `verification` only `abort`; anything
+accepts only `--decision resolve`, `resume` (when listed and the stop is a paused step), `replan`
+(paused setup only, with `--feedback-file`) and `abort`, `verification` only `abort`; anything
 else needs an interactive `run`. At `blocked` and `environment` stops `gate` is
 null and `blocked` lists each paused task (`task_id`, `node`, `recovery`, `allowed_actions`,
 redacted `reason`); `--decision` answers one of them (`sync-base` stays a separate command). `gate.payload`
 holds the plan and test plans (with `plan_diagnostics`) for `task_approval`, and the branch,
 worktree, verified commit and merged tasks for `integration`; for `merge_conflict` the task, `kind`
-(the cause), files, details and the conflicted `hunks` per file. `phase` is the session phase
+(the cause), files, details (for a paused setup including the bounded test output) and the conflicted `hunks` per file. `phase` is the session phase
 (`planning`, `awaiting_approval`, `executing`, `reconciling`, `documenting`, `awaiting_integration`,
-`completed`, `aborted`). Free text taken from tool output is redacted; credentials are never included.
+`completed`, `aborted`). Free text taken from tool output is redacted; credentials are never included. An `aborted` stop with
+a recorded cause (for example a base branch whose tests cannot run) carries it in `error`.
 If a run dies after recording a decision, rerunning `run --non-interactive` continues it without
 applying it again.
 

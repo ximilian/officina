@@ -105,8 +105,9 @@ def build_tools(magister: Magister, event: ChatEvent) -> list[BaseTool]:
         ticket_id: str | None = None,
         task_id: str | None = None,
     ) -> dict[str, Any]:
-        """Answer a blocked task as the sender asked. Guidance comes from
-        the sender's message."""
+        """Answer a blocked task, or a paused step at merge_conflict
+        (`replan` there means a failed setup), as the sender asked.
+        Guidance comes from the sender's message."""
         return magister.resume_blocked(
             event, ticket(ticket_id), action, task_id
         )
