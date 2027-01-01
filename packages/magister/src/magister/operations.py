@@ -60,6 +60,7 @@ COMMANDS = (
 _TICKET = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
 _BDD = re.compile(r"^\s*(?:[-*]\s*)?(given|when|then)\b", re.I | re.M)
 MAX_CHAT = 12_000
+MAX_CONFLICT_DETAILS = 1500
 
 
 class Denied(RuntimeError):
@@ -446,12 +447,17 @@ class Magister:
         return self.record(session.ticket_id, status)
 
     def abort(self, event: ChatEvent, ticket_id: str) -> dict[str, Any]:
-        """Abort at the plan gate, or abort every blocked task."""
+        """Abort at a gate, or abort every blocked task."""
         self._require_approver(event, "abort sessions")
         session = self._session(ticket_id)
         if session.status is Status.PLAN_REVIEW:
             return self.decide_plan(event, ticket_id, "abort")
         self._require(session, Status.BLOCKED, Status.ENVIRONMENT)
+        gate = self._status(session).gate
+        # These gates have no blocked tasks: abort answers the gate itself.
+        if gate and gate.name in ("merge_conflict", "verification"):
+            self.post(session, f"{event.sender_name}: abort → Faber …")
+            return self._dispatch(session, gate.name, "abort")
         result: dict[str, Any] = {}
         for _ in range(10):
             current = self._session(ticket_id)
@@ -838,6 +844,7 @@ def status_brief(document: dict[str, Any]) -> dict[str, Any]:
         "phase": document.get("phase"),
         "gate": gate.get("name"),
         "allowed_actions": gate.get("allowed_actions", []),
+        "conflict": _conflict_brief(gate),
         "blocked": [
             {
                 "task_id": b.get("task_id"),
@@ -857,6 +864,34 @@ def status_brief(document: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _conflict_brief(gate: dict[str, Any]) -> dict[str, Any] | None:
+    # Only this gate: the verification payload's details are test output.
+    if gate.get("name") != "merge_conflict":
+        return None
+    payload = gate.get("payload") or {}
+    details = str(payload.get("details") or "").strip()
+    if len(details) > MAX_CONFLICT_DETAILS:
+        details = details[: MAX_CONFLICT_DETAILS - 1] + "…"
+    return {
+        "task_id": str(payload.get("task_id") or ""),
+        "files": [_clip(str(f), 200) for f in payload.get("files") or []][:20],
+        "details": details,
+    }
+
+
+def _conflict_lines(conflict: dict[str, Any]) -> list[str]:
+    lines = []
+    if conflict["task_id"]:
+        lines.append(f"Task: `{conflict['task_id']}`")
+    if conflict["files"]:
+        lines.append("Files:")
+        lines += [f"- `{f}`" for f in conflict["files"]]
+    if conflict["details"]:
+        # Fenced so sandbox text cannot format or mention anyone in chat.
+        lines += ["```", conflict["details"].replace("```", "'''"), "```"]
+    return lines
+
+
 def _stop_message(session: Session, brief: dict[str, Any]) -> str:
     head = f"**{session.ticket_id}** — Faber stopped: `{brief['stop']}`"
     if brief["gate"]:
@@ -873,9 +908,12 @@ def _stop_message(session: Session, brief: dict[str, Any]) -> str:
             f"({b['recovery'] or 'retries exhausted'}): {b['reason']} — "
             f"actions: {', '.join(b['allowed_actions'])}"
         )
+    if brief["conflict"]:
+        lines += _conflict_lines(brief["conflict"])
     if brief["gate"] in ("merge_conflict", "verification"):
         lines.append(
-            "This gate needs an interactive `faber run` in the sandbox."
+            "Resolving this gate needs an interactive `faber run` in the "
+            "sandbox; approvers can reply `abort`."
         )
     lines.append(f"Cost so far: ${brief['cost_usd']}")
     return "\n".join(lines)

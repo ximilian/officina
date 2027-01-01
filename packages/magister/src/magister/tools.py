@@ -112,7 +112,7 @@ def build_tools(magister: Magister, event: ChatEvent) -> list[BaseTool]:
         )
 
     def abort_session(ticket_id: str | None = None) -> dict[str, Any]:
-        """Abort the session at the plan gate or abort its blocked tasks."""
+        """Abort the session at a gate or abort its blocked tasks."""
         return magister.abort(event, ticket(ticket_id))
 
     def diagnose(ticket_id: str | None = None) -> dict[str, Any]:

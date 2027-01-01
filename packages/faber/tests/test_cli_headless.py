@@ -129,6 +129,31 @@ def test_abort_exits_13(headless: ProjectPaths) -> None:
     assert _doc(result)["stop"] == "aborted"
 
 
+@pytest.mark.parametrize("gate", ["merge_conflict", "verification"])
+def test_interactive_gates_accept_only_abort(
+    headless: ProjectPaths, gate: str
+) -> None:
+    _start()
+    _decide("approve")
+    node = f"gate_human_{gate}"
+    routing = {
+        "merge_conflict": "reconciliation_agent",
+        "verification": "final_verification",
+    }
+    with cli._open(headless, with_llm=False) as (_rt, graphs, _saver):
+        graphs.master.update_state(
+            master_config("hl"), {"route": node}, as_node=routing[gate]
+        )
+    before = _checkpoint(headless, "hl")
+    assert _decide("retry").exit_code == 2
+    assert _decide("resume").exit_code == 2
+    assert _checkpoint(headless, "hl") == before
+
+    result = _decide("abort", "hl", "--gate", gate)
+    assert result.exit_code == 13, result.output
+    assert _doc(result)["stop"] == "aborted"
+
+
 def test_reject_reruns_architect_with_feedback(
     headless: ProjectPaths, fake_suite, tmp_path: Path
 ) -> None:

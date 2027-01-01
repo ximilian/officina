@@ -21,7 +21,7 @@ Exit codes the tools map for you (stdout is always one status JSON):
 | Exit | `stop` | Next step |
 | --- | --- | --- |
 | 0 | `finished` | `finalize_integration` (it resumes where it stopped) |
-| 10 | `gate` | `task_approval` → plan-auditor skill; `integration` → `finalize_integration`; `merge_conflict` / `verification` → tell the thread it needs an interactive run in the sandbox |
+| 10 | `gate` | `task_approval` → plan-auditor skill; `integration` → `finalize_integration`; `merge_conflict` → Magister posts the files and details; tell the thread resolving it needs an interactive run in the sandbox, or an approver can `abort`; `verification` → same |
 | 11 | `blocked` | `diagnose`; wait for an approver's `retry` / `resume` / `replan` / `abort` |
 | 12 | `environment` | `diagnose`; the environment must be fixed, then an approver sends `resume` |
 | 13 | `aborted` | acknowledge |

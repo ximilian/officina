@@ -11,8 +11,8 @@ answers it. The plan (`task_approval`), integration and blocked-task (`blocked`)
 answered this way; the actions are the ones listed below for each gate, and `reject` needs
 feedback. At `blocked`, `--task <id>` picks the task (needed when several are blocked) and the
 actions are the ones `run --resume` offers for it, except `suspend` and `sync-base`. The
-merge-conflict and verification gates stay interactive (`faber run`). See `faber help
-commands` for the exit codes and JSON; `faber doctor --json` gives the diagnosis as JSON.
+merge-conflict and verification gates accept only `abort`; resolving them stays interactive
+(`faber run`). See `faber help commands` for the exit codes and JSON; `faber doctor --json` gives the diagnosis as JSON.
 
 ## 1. Plan approval
 

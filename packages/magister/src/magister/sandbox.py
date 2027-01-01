@@ -30,7 +30,13 @@ _BRANCH = re.compile(
 )
 MAX_JSON = 8 * 1024 * 1024
 SANDBOX_PROJECT_DIR = "/project"
-GateName = Literal["task_approval", "integration", "blocked"]
+GateName = Literal[
+    "task_approval",
+    "integration",
+    "blocked",
+    "merge_conflict",
+    "verification",
+]
 
 
 class SandboxError(RuntimeError):

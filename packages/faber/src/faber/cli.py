@@ -912,12 +912,17 @@ def _apply_headless_decision(
             f"--gate {gate!r} does not match the pending gate "
             f"{_gate_name(node) or node or 'none (finished)'!r}"
         )
-    if node not in _headless_gates():
+    if node in _headless_gates():
+        allowed = _gate_actions(node, state)
+    elif node in GATE_DECISION_FIELD and action == "abort":
+        # Giving up needs no worktree access, unlike resume and retry.
+        allowed = ["abort"]
+    else:
         raise typer.BadParameter(
             f"no headless gate is pending (at {node or 'finished'}); "
-            "only task_approval, integration and blocked accept --decision"
+            "only task_approval, integration and blocked accept --decision, "
+            "merge_conflict and verification only abort"
         )
-    allowed = _gate_actions(node, state)
     if action not in allowed:
         raise typer.BadParameter(
             f"{action!r} is not allowed at {_gate_name(node)}; "
@@ -1393,7 +1398,7 @@ def run(
         typer.Option(
             "--decision",
             help="Answer the pending task_approval, integration or blocked "
-            "gate (implies --non-interactive).",
+            "gate, or abort at any gate (implies --non-interactive).",
         ),
     ] = None,
     gate: Annotated[

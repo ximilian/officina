@@ -51,7 +51,7 @@ Main commands (the full list with every option is `faber help commands`):
 | Command | Purpose |
 | --- | --- |
 | `init`, `bootstrap`, `install`, `shell`, `uri` | Set up a project and its sandbox (host) |
-| `run`, `run --resume`, `sessions`, `status` | Run, unblock, list and inspect sessions; `run --non-interactive\|--decision` and `status --json` drive the plan, integration and blocked-task gates headlessly |
+| `run`, `run --resume`, `sessions`, `status` | Run, unblock, list and inspect sessions; `run --non-interactive\|--decision` and `status --json` drive the plan, integration and blocked-task gates headlessly, and abort at any gate |
 | `doctor` | Diagnose a session's state and logs; credentials are redacted before clipping diagnostics for Markdown export or `--json` |
 | `cost` | Billed LLM cost per task, phase, agent, model or run, or per roadmap feature |
 | `docs`, `gc`, `reset-worktree`, `reset` | Render docs, clean up, restart a task or erase sessions |

@@ -202,6 +202,62 @@ def test_thread_ticket_wins_over_model_guess(world: World) -> None:
         world.magister.resolve_ticket(other, None)
 
 
+def test_merge_conflict_stop_shows_the_conflict_in_chat(world: World) -> None:
+    _start(world)
+    world.sandbox.answers.append(
+        status(
+            SID,
+            "gate",
+            gate="merge_conflict",
+            payload={
+                "task_id": "t-export",
+                "files": ["calc/registry.py"],
+                "details": "conflicting symbols\n```@all" + "x" * 5000,
+            },
+        )
+    )
+    result = world.magister.decide_plan(event("approve"), "PROJ-1", "approve")
+
+    message = world.chat.posts[-1][2]
+    assert "Task: `t-export`" in message
+    assert "- `calc/registry.py`" in message
+    assert "conflicting symbols\n'''@all" in message
+    assert message.count("```") == 2
+    assert len(result["conflict"]["details"]) == 1500
+
+
+def test_verification_stop_keeps_test_output_out_of_chat(world: World) -> None:
+    _start(world)
+    world.sandbox.answers.append(
+        status(
+            SID,
+            "gate",
+            gate="verification",
+            payload={"details": "test output"},
+        )
+    )
+    result = world.magister.decide_plan(event("approve"), "PROJ-1", "approve")
+
+    assert result["conflict"] is None
+    assert "test output" not in world.chat.posts[-1][2]
+
+
+@pytest.mark.parametrize("gate", ["merge_conflict", "verification"])
+def test_abort_answers_an_interactive_gate(world: World, gate: str) -> None:
+    _start(world)
+    world.sandbox.answers.append(status(SID, "gate", gate=gate))
+    world.magister.decide_plan(event("approve"), "PROJ-1", "approve")
+    with pytest.raises(Denied, match="not allowed"):
+        world.magister.abort(event("abort", sender=STRANGER), "PROJ-1")
+
+    world.sandbox.answers.append(status(SID, "aborted"))
+    world.magister.abort(event("abort"), "PROJ-1")
+
+    _sid, decided, action, _file, _task = world.sandbox.decisions[-1]
+    assert (decided, action) == (gate, "abort")
+    assert world.store.get("PROJ-1").status is Status.ABORTED  # type: ignore[union-attr]
+
+
 # ------------------------------------------------------------ blocked
 
 
