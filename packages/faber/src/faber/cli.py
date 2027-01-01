@@ -998,9 +998,13 @@ def _apply_headless_decision(
     elif node in GATE_DECISION_FIELD and (
         action == "abort" or _gate_name(node) == "merge_conflict"
     ):
-        # resume and retry need someone in the worktree; these two do not.
+        # Resolving by hand needs someone in the worktree. Resuming a pause
+        # only re-runs its step, which the gate refuses on a dirty tree.
         allowed = [
-            a for a in _gate_actions(node, state) if a in ("resolve", "abort")
+            a
+            for a in _gate_actions(node, state)
+            if a in ("resolve", "abort")
+            or (a == "resume" and state.recovery is not None)
         ]
         if "abort" not in allowed:
             allowed.append("abort")
@@ -1008,8 +1012,8 @@ def _apply_headless_decision(
         raise typer.BadParameter(
             f"no headless gate is pending (at {node or 'finished'}); "
             "only task_approval, integration, conflict_resolution and blocked "
-            "accept --decision, merge_conflict only resolve and abort, "
-            "verification only abort"
+            "accept --decision, merge_conflict only resolve, abort and the "
+            "resume of a pause, verification only abort"
         )
     if action not in allowed:
         raise typer.BadParameter(

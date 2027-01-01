@@ -23,7 +23,7 @@ Exit codes the tools map for you (stdout is always one status JSON):
 | Exit | `stop` | Next step |
 | --- | --- | --- |
 | 0 | `finished` | `finalize_integration` (it resumes where it stopped) |
-| 10 | `gate` | `task_approval` → plan-auditor skill; `integration` → `finalize_integration`; `merge_conflict` → Magister posts the conflict; wait for an approver's `resolve` / `abort`; `conflict_resolution` → Magister posts the proposed diff; wait for `approve` / `reject <reason>` / `abort` (`decide_resolution`); `verification` → tell the thread it needs an interactive run in the sandbox, or an approver can `abort` |
+| 10 | `gate` | `task_approval` → plan-auditor skill; `integration` → `finalize_integration`; `merge_conflict` → Magister posts the conflict; wait for an approver's `resolve` / `abort`, or `resume` (`resume_blocked`) for a paused step; `conflict_resolution` → Magister posts the proposed diff; wait for `approve` / `reject <reason>` / `abort` (`decide_resolution`); `verification` → tell the thread it needs an interactive run in the sandbox, or an approver can `abort` |
 | 11 | `blocked` | `diagnose`; wait for an approver's `retry` / `resume` / `replan` / `abort` |
 | 12 | `environment` | `diagnose`; the environment must be fixed, then an approver sends `resume` |
 | 13 | `aborted` | acknowledge |

@@ -12,7 +12,8 @@ and blocked-task (`blocked`) gates can be
 answered this way; the actions are the ones listed below for each gate, and `reject` needs
 feedback. At `blocked`, `--task <id>` picks the task (needed when several are blocked) and the
 actions are the ones `run --resume` offers for it, except `suspend` and `sync-base`. The
-merge-conflict gate accepts only `resolve` and `abort`, the verification gate only `abort`;
+merge-conflict gate accepts only `resolve`, `abort` and the `resume` of a paused step, the
+verification gate only `abort`;
 fixing either by hand stays interactive
 (`faber run`). See `faber help commands` for the exit codes and JSON; `faber doctor --json` gives the diagnosis as JSON.
 

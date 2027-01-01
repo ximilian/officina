@@ -71,7 +71,7 @@ JSON document on stdout, whose status must match the exit code.
 
 Faber's side of the protocol is its headless CLI:
 
-- `run --non-interactive | --decision <action> --gate <task_approval|integration|blocked|merge_conflict|verification|conflict_resolution> [--task T] [--feedback-file F]` (`merge_conflict` accepts only `resolve` and `abort`, `verification` only `abort`)
+- `run --non-interactive | --decision <action> --gate <task_approval|integration|blocked|merge_conflict|verification|conflict_resolution> [--task T] [--feedback-file F]` (`merge_conflict` accepts only `resolve`, `abort` and the `resume` of a paused step, `verification` only `abort`)
   - exit codes: `0` finished, `10` gate, `11` blocked, `12` environment, `13` aborted;
   - stdout: the `status --json` document.
 - `doctor --export --json`

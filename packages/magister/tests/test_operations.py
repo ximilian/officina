@@ -309,6 +309,28 @@ def test_conflict_is_resolved_and_reviewed_from_chat(world: World) -> None:
     )
 
 
+def test_paused_step_is_resumed_from_chat(world: World) -> None:
+    _start(world)
+    paused = status(
+        SID,
+        "gate",
+        gate="merge_conflict",
+        payload={"kind": "verification_paused"},
+    )
+    assert paused.gate is not None
+    paused.gate.allowed_actions.extend(["resume", "abort"])
+    world.sandbox.answers.append(paused)
+    world.magister.decide_plan(event("approve"), "PROJ-1", "approve")
+    assert "then reply `resume`" in world.chat.posts[-1][2]
+
+    world.sandbox.answers.append(
+        status(SID, "gate", gate="integration", verified="a" * 40)
+    )
+    world.magister.resume_blocked(event("resume"), "PROJ-1", "resume")
+
+    assert world.sandbox.decisions[-1][1:3] == ("merge_conflict", "resume")
+
+
 # ------------------------------------------------------------ blocked
 
 

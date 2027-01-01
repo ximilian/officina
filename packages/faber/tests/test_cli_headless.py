@@ -182,6 +182,23 @@ def test_conflict_is_resolved_and_reviewed_headlessly(
     assert _doc(result)["gate"]["name"] == "integration"
 
 
+def test_paused_setup_is_resumed_headlessly(
+    headless: ProjectPaths, runner_faults
+) -> None:
+    runner_faults.anywhere = True
+    runner_faults.infra_on = {1}
+    _start()
+    gate = _doc(_decide("approve"))["gate"]
+    assert gate["name"] == "merge_conflict"
+    assert gate["payload"]["kind"] == "verification_paused"
+    assert "resume" in gate["allowed_actions"]
+
+    result = _decide("resume", "hl", "--gate", "merge_conflict")
+
+    assert result.exit_code == 10, result.output
+    assert _doc(result)["gate"]["name"] == "integration"
+
+
 def test_reject_reruns_architect_with_feedback(
     headless: ProjectPaths, fake_suite, tmp_path: Path
 ) -> None:

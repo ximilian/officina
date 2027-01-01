@@ -393,6 +393,11 @@ class Magister:
         self._require_approver(event, f"{action} blocked tasks")
         session = self._session(ticket_id)
         self._require(session, Status.BLOCKED, Status.ENVIRONMENT)
+        gate = self._status(session).gate
+        if gate and gate.name == "merge_conflict" and action == "resume":
+            # A paused step, not a task; Faber refuses a real conflict.
+            self.post(session, f"{event.sender_name}: resume → Faber …")
+            return self._dispatch(session, "merge_conflict", "resume")
         blocked = self._status(session).blocked
         if task_id is None and len(blocked) == 1:
             task_id = blocked[0].task_id
@@ -1005,13 +1010,22 @@ def _stop_message(
         lines += _conflict_lines(brief["conflict"])
     lines += code
     if brief["gate"] == "merge_conflict":
-        resolve = "resolve" in brief["allowed_actions"]
-        lines.append(
-            "Approvers: reply "
-            + ("`resolve [instructions]` or " if resolve else "")
-            + "`abort`. Fixing it by hand needs an interactive `faber run` "
-            "in the sandbox."
-        )
+        kind = (brief["conflict"] or {}).get("kind")
+        if kind in ("verification_paused", "agent_interrupted"):
+            resume = "resume" in brief["allowed_actions"]
+            lines.append(
+                "Faber paused a step; this is not a merge conflict. Approvers: "
+                + ("fix the cause, then reply `resume`, or " if resume else "")
+                + "reply `abort`."
+            )
+        else:
+            resolve = "resolve" in brief["allowed_actions"]
+            lines.append(
+                "Approvers: reply "
+                + ("`resolve [instructions]` or " if resolve else "")
+                + "`abort`. Fixing it by hand needs an interactive "
+                "`faber run` in the sandbox."
+            )
     elif brief["gate"] == "verification":
         lines.append(
             "Fixing this needs an interactive `faber run` in the sandbox; "
