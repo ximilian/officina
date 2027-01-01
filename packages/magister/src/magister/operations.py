@@ -52,6 +52,7 @@ COMMANDS = (
     "retry",
     "resume",
     "replan",
+    "resolve",
     "address-pr",
     "status",
     "diagnose",
@@ -284,12 +285,13 @@ class Magister:
         brief = status_brief(document)
         # Code goes to the thread only, never into the agent's context.
         gate = status.gate
-        hunks = (
-            gate.payload.get("hunks")
-            if gate and gate.name == "merge_conflict"
-            else None
-        )
-        self.post(session, _stop_message(session, brief, hunks or {}))
+        payload = gate.payload if gate else {}
+        code: list[str] = []
+        if gate and gate.name == "merge_conflict":
+            code = _hunk_lines(payload.get("hunks") or {})
+        elif gate and gate.name == "conflict_resolution":
+            code = _resolution_lines(payload)
+        self.post(session, _stop_message(session, brief, code))
         if new is Status.ABORTED:
             with contextlib.suppress(AdapterError):
                 self.s.tracker.comment(ticket_id, "Faber session aborted.")
@@ -453,12 +455,64 @@ class Magister:
             raise Denied(f"faber {action} failed: {error}") from None
         return self.record(session.ticket_id, status)
 
+    def resolve_conflict(
+        self, event: ChatEvent, ticket_id: str
+    ) -> dict[str, Any]:
+        """Ask Faber's agent to propose a fix for the pending conflict."""
+        self._require_approver(event, "resolve conflicts")
+        session = self._session(ticket_id)
+        self._require(session, Status.BLOCKED)
+        gate = self._status(session).gate
+        if gate is None or "resolve" not in gate.allowed_actions:
+            raise Denied("faber cannot resolve this; see the last report")
+        guidance = human_text(event, ticket_id)
+        feedback_file = (
+            self._write(ticket_id, "conflict-guidance.md", guidance)
+            if guidance
+            else None
+        )
+        self.post(session, f"{event.sender_name}: resolve → Faber …")
+        return self._dispatch(
+            session,
+            "merge_conflict",
+            "resolve",
+            feedback_file=feedback_file,
+        )
+
+    def decide_resolution(
+        self, event: ChatEvent, ticket_id: str, action: str
+    ) -> dict[str, Any]:
+        self._require_approver(event, f"{action} resolutions")
+        session = self._session(ticket_id)
+        self._require(session, Status.CONFLICT_REVIEW)
+        gate = self._status(session).gate
+        allowed = gate.allowed_actions if gate else []
+        if action not in allowed:
+            raise Denied(f"{action} is not allowed here; allowed: {allowed}")
+        feedback_file = None
+        if action == "reject":
+            feedback = human_text(event, ticket_id)
+            if not feedback:
+                raise Denied("`reject` needs a reason after the command")
+            feedback_file = self._write(
+                ticket_id, "conflict-feedback.md", feedback
+            )
+        self.post(session, f"{event.sender_name}: {action} → Faber …")
+        return self._dispatch(
+            session,
+            "conflict_resolution",
+            action,
+            feedback_file=feedback_file,
+        )
+
     def abort(self, event: ChatEvent, ticket_id: str) -> dict[str, Any]:
         """Abort at a gate, or abort every blocked task."""
         self._require_approver(event, "abort sessions")
         session = self._session(ticket_id)
         if session.status is Status.PLAN_REVIEW:
             return self.decide_plan(event, ticket_id, "abort")
+        if session.status is Status.CONFLICT_REVIEW:
+            return self.decide_resolution(event, ticket_id, "abort")
         self._require(session, Status.BLOCKED, Status.ENVIRONMENT)
         gate = self._status(session).gate
         # These gates have no blocked tasks: abort answers the gate itself.
@@ -833,6 +887,8 @@ def _status_for(status: FaberStatus) -> Status:
             return Status.PLAN_REVIEW
         if status.gate.name == "integration":
             return Status.INTEGRATION
+        if status.gate.name == "conflict_resolution":
+            return Status.CONFLICT_REVIEW
         return Status.BLOCKED
     return {
         "blocked": Status.BLOCKED,
@@ -914,8 +970,21 @@ def _hunk_lines(hunks: dict[str, Any]) -> list[str]:
     return lines
 
 
+def _resolution_lines(payload: dict[str, Any]) -> list[str]:
+    lines = [
+        f"Proposed resolution for `{payload.get('task_id', '')}` "
+        f"({payload.get('kind', '')}); unit tests: "
+        f"{payload.get('outcome') or 'not run'}"
+    ]
+    lines += [f"- {_clip(str(p))}" for p in payload.get("problems") or []]
+    diff = str(payload.get("diff") or "")
+    if diff:
+        lines += _fenced(diff[:4000])
+    return lines
+
+
 def _stop_message(
-    session: Session, brief: dict[str, Any], hunks: dict[str, Any]
+    session: Session, brief: dict[str, Any], code: list[str]
 ) -> str:
     head = f"**{session.ticket_id}** — Faber stopped: `{brief['stop']}`"
     if brief["gate"]:
@@ -934,12 +1003,28 @@ def _stop_message(
         )
     if brief["conflict"]:
         lines += _conflict_lines(brief["conflict"])
-    lines += _hunk_lines(hunks)
-    if brief["gate"] in ("merge_conflict", "verification"):
+    lines += code
+    if brief["gate"] == "merge_conflict":
+        resolve = "resolve" in brief["allowed_actions"]
         lines.append(
-            "Resolving this gate needs an interactive `faber run` in the "
-            "sandbox; approvers can reply `abort`."
+            "Approvers: reply "
+            + ("`resolve [instructions]` or " if resolve else "")
+            + "`abort`. Fixing it by hand needs an interactive `faber run` "
+            "in the sandbox."
         )
+    elif brief["gate"] == "verification":
+        lines.append(
+            "Fixing this needs an interactive `faber run` in the sandbox; "
+            "approvers can reply `abort`."
+        )
+    elif brief["gate"] == "conflict_resolution":
+        replies = {
+            "approve": "`approve`",
+            "reject": "`reject <reason>`",
+            "abort": "`abort`",
+        }
+        options = [replies[a] for a in brief["allowed_actions"] if a in replies]
+        lines.append(f"Approvers: reply {', '.join(options)}.")
     lines.append(f"Cost so far: ${brief['cost_usd']}")
     return "\n".join(lines)
 

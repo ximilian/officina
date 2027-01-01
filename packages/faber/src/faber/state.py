@@ -21,9 +21,14 @@ TaskVerifyNode = Literal["verify_task", "resume_builder_tests"]
 TaskSetupNode = Literal["prepare_dependencies"]
 TaskAgentNode = Literal["tdd_build", "review_task"]
 MasterVerifyNode = Literal[
-    "phase_setup", "run_unit_tests", "final_verification"
+    "phase_setup",
+    "run_unit_tests",
+    "final_verification",
+    "verify_resolution",
 ]
-MasterAgentNode = Literal["reconciliation_agent", "technical_writer"]
+MasterAgentNode = Literal[
+    "reconciliation_agent", "technical_writer", "resolution_agent"
+]
 
 
 def merge_dicts[K, V](
@@ -376,7 +381,7 @@ class Roadblock(_Model):
 
 
 class HumanDecision(_Model):
-    action: Literal["approve", "reject", "resume", "retry", "abort"]
+    action: Literal["approve", "reject", "resume", "retry", "resolve", "abort"]
     feedback: str = ""
 
 
@@ -618,6 +623,16 @@ class MasterState(_Model):
     current_merge: str = ""
     merge_conflict: MergeConflict | None = None
     conflict_decision: HumanDecision | None = None
+    # The conflict an agent is resolving, and its proposal under review.
+    resolution_target: MergeConflict | None = None
+    resolution_decision: HumanDecision | None = None
+    resolution_feedback: str = ""
+    resolution_rejects: int = 0
+    resolution_can_retry: bool = False
+    resolution_baseline: dict[str, str] = Field(default_factory=dict)
+    resolution_digest: dict[str, str] = Field(default_factory=dict)
+    resolution_problems: list[str] = Field(default_factory=list)
+    resolution_diff: str = ""
     verification_decision: HumanDecision | None = None
     recovery: MasterRecovery | None = None
     reconcile_retries: int = 0

@@ -1,17 +1,19 @@
 # Human gates and recovery
 
-`faber run` stops at four gates. Decisions are recorded in the checkpoint, so you can quit and
+`faber run` stops at five gates. Decisions are recorded in the checkpoint, so you can quit and
 continue later with `faber run`.
 
 ## Headless gates
 
 An external tool can drive a session without a terminal: `run --non-interactive` stops at every gate
 and prints the pending gate as JSON; `run --decision <action> [--gate <name>] [--feedback-file <file>]`
-answers it. The plan (`task_approval`), integration and blocked-task (`blocked`) gates can be
+answers it. The plan (`task_approval`), integration, conflict-resolution (`conflict_resolution`)
+and blocked-task (`blocked`) gates can be
 answered this way; the actions are the ones listed below for each gate, and `reject` needs
 feedback. At `blocked`, `--task <id>` picks the task (needed when several are blocked) and the
 actions are the ones `run --resume` offers for it, except `suspend` and `sync-base`. The
-merge-conflict and verification gates accept only `abort`; resolving them stays interactive
+merge-conflict gate accepts only `resolve` and `abort`, the verification gate only `abort`;
+fixing either by hand stays interactive
 (`faber run`). See `faber help commands` for the exit codes and JSON; `faber doctor --json` gives the diagnosis as JSON.
 
 ## 1. Plan approval
@@ -166,6 +168,24 @@ When the failing tests belong to a task still in the merge queue, the panel says
 so instead: reconciliation may only write modules of merged tasks, so those
 files are out of its reach. Merge the listed commits, then `resume`; no
 reconciliation attempt is spent on it.
+
+### Agent resolution
+
+`resolve` asks an agent to propose the fix instead. It is offered for a file conflict or a broken
+module interface when every reported file belongs to the modules of the merged and current tasks,
+and for failing integration tests (the agent may edit those modules, never the tests). Other causes
+need a person in the worktree. The agent uses the `reconciliation` model, prompt and tools.
+
+Faber checks the proposal (no conflict markers, no other file changed, interfaces intact, unit
+tests run) and stops at `conflict_resolution` with the diff. Nothing is committed yet:
+
+- `approve` commits it; not offered while a check fails. A worktree edited after it was shown is
+  checked and shown again.
+- `reject` with feedback runs the agent again, up to `limits.max_resolution_retries` times.
+- `abort` ends the session and drops an unfinished merge.
+
+An interrupted or paused resolution returns to the merge-conflict gate; `resolve` runs that step
+again.
 
 A plan whose stubs break an existing test never reaches this gate. Setup runs
 the suite before committing, and sends such a plan back to the architect with

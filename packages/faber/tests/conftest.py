@@ -370,6 +370,10 @@ class FakeSuite:
             self.test_reports.append(invoke_tool("run_tests", config))
         return report("implemented", edited)
 
+    def resolution(self, instruction, config, audit=None):
+        self.calls.append(("resolution", instruction))
+        return AgentRun(output=None)
+
     def reconciliation(self, tasks, test_output, config, audit=None):
         self.calls.append(
             ("reconciliation", ",".join(t.task_id for t in tasks))

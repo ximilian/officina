@@ -13,6 +13,8 @@ JSON protocol. You never build command lines: each tool runs one fixed command.
 | `start_session` | `faber run -s <id> --objective-file .magister/<id>/objective.md --non-interactive` |
 | `decide_plan` | `faber run -s <id> --decision <action> --gate task_approval [--feedback-file F]` |
 | `resume_blocked` | `faber run -s <id> --decision <action> --gate blocked --task <task> [--feedback-file F]` |
+| `resolve_conflict` | `faber run -s <id> --decision resolve --gate merge_conflict [--feedback-file F]` |
+| `decide_resolution` | `faber run -s <id> --decision <action> --gate conflict_resolution [--feedback-file F]` |
 | `finalize_integration` | `faber run -s <id> --decision approve --gate integration`, then push/PR/gc |
 | `diagnose` | `faber doctor -s <id> --export --json` |
 
@@ -21,7 +23,7 @@ Exit codes the tools map for you (stdout is always one status JSON):
 | Exit | `stop` | Next step |
 | --- | --- | --- |
 | 0 | `finished` | `finalize_integration` (it resumes where it stopped) |
-| 10 | `gate` | `task_approval` → plan-auditor skill; `integration` → `finalize_integration`; `merge_conflict` → Magister posts the files and details; tell the thread resolving it needs an interactive run in the sandbox, or an approver can `abort`; `verification` → same |
+| 10 | `gate` | `task_approval` → plan-auditor skill; `integration` → `finalize_integration`; `merge_conflict` → Magister posts the conflict; wait for an approver's `resolve` / `abort`; `conflict_resolution` → Magister posts the proposed diff; wait for `approve` / `reject <reason>` / `abort` (`decide_resolution`); `verification` → tell the thread it needs an interactive run in the sandbox, or an approver can `abort` |
 | 11 | `blocked` | `diagnose`; wait for an approver's `retry` / `resume` / `replan` / `abort` |
 | 12 | `environment` | `diagnose`; the environment must be fixed, then an approver sends `resume` |
 | 13 | `aborted` | acknowledge |

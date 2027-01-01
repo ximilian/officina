@@ -263,6 +263,49 @@ def test_abort_answers_an_interactive_gate(world: World, gate: str) -> None:
     assert world.store.get("PROJ-1").status is Status.ABORTED  # type: ignore[union-attr]
 
 
+def test_conflict_is_resolved_and_reviewed_from_chat(world: World) -> None:
+    _start(world)
+    offered = status(SID, "gate", gate="merge_conflict")
+    assert offered.gate is not None
+    offered.gate.allowed_actions.extend(["resume", "resolve", "abort"])
+    world.sandbox.answers.append(offered)
+    world.magister.decide_plan(event("approve"), "PROJ-1", "approve")
+    assert "`resolve [instructions]`" in world.chat.posts[-1][2]
+    with pytest.raises(Denied, match="not allowed"):
+        world.magister.resolve_conflict(
+            event("resolve", sender=STRANGER), "PROJ-1"
+        )
+
+    proposal = status(
+        SID,
+        "gate",
+        gate="conflict_resolution",
+        payload={"task_id": "t-export", "diff": "+VERSION = 2"},
+    )
+    assert proposal.gate is not None
+    proposal.gate.allowed_actions.extend(["approve", "reject", "abort"])
+    world.sandbox.answers.append(proposal)
+    result = world.magister.resolve_conflict(
+        event("resolve keep both"), "PROJ-1"
+    )
+    assert world.sandbox.decisions[-1][1:3] == ("merge_conflict", "resolve")
+    assert world.sandbox.feedback[-1] == "keep both"
+    assert result["status"] == "conflict_review"
+    assert "+VERSION = 2" in world.chat.posts[-1][2]
+    assert "diff" not in str(result)
+
+    with pytest.raises(Denied, match="needs a reason"):
+        world.magister.decide_resolution(event("reject"), "PROJ-1", "reject")
+    world.sandbox.answers.append(
+        status(SID, "gate", gate="integration", verified="a" * 40)
+    )
+    world.magister.decide_resolution(event("approve"), "PROJ-1", "approve")
+    assert world.sandbox.decisions[-1][1:3] == (
+        "conflict_resolution",
+        "approve",
+    )
+
+
 # ------------------------------------------------------------ blocked
 
 

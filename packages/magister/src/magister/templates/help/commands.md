@@ -10,9 +10,10 @@ session's thread the ticket id can be left out. *Approver* commands are refused 
 | --- | --- | --- |
 | `run <ticket>` | approver | Intake check, then `faber run -s <session> --objective-file … --non-interactive` |
 | `run <ticket> --restart` | approver | Start again an aborted or failed ticket (`faber reset`, then `run`) |
-| `approve` | approver | Answer the plan gate (`--decision approve --gate task_approval`) |
-| `reject <reason>` | approver | Reject the plan with the reason as feedback |
-| `abort` | approver | Abort the session at the plan, `merge_conflict` or `verification` gate, or while blocked |
+| `approve` | approver | Answer the plan gate, or commit a proposed conflict resolution |
+| `reject <reason>` | approver | Reject the plan or resolution with the reason as feedback |
+| `resolve [instructions]` | approver | Have Faber propose a fix for a merge conflict (`--decision resolve`) |
+| `abort` | approver | Abort the session at the plan, `merge_conflict`, `conflict_resolution` or `verification` gate, or while blocked |
 | `retry [task] <guidance>` | approver | Retry a blocked task with the guidance (`--gate blocked --task …`) |
 | `resume [task]` | approver | Re-run the paused step of a blocked task after a fix |
 | `replan <guidance>` | approver | Send a blocked session back to planning |

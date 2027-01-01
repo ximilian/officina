@@ -21,8 +21,8 @@ run on your machine, *sandbox* commands inside the Workshop, *any* in either. Mu
 | | `-o, --objective <text>` | asked for a new session | Feature goal for a new session |
 | | `--objective-file <file>` | | Read the objective of a new session from a UTF-8 file (at most 64 KiB, not empty). Cannot be combined with `-o`; fails if the session already exists |
 | | `--non-interactive` | off | Never prompt (not even for a missing session id or objective). Runs to the next stop, prints the `status --json` document on stdout (human output goes to stderr) and exits with the code of the stop (table below). Gates are never answered |
-| | `--decision <action>` | | Answer the pending `task_approval`, `integration` or `blocked` gate without a prompt, then drive as `--non-interactive`; `abort` also answers `merge_conflict` and `verification`. Needs an existing session; implies `--non-interactive`. The action must be in the gate's `allowed_actions` (for `blocked`: the task's entry in `blocked[]`), else exit 2 and nothing changes. At `blocked` it acts on one task as `run --resume` would (`resume`, `retry`, `replan`, `abort`); `retry` is the explicit authorization an interrupted agent run needs |
-| | `--gate <name>` | | With `--decision`: exit 2, nothing changed, unless this is the pending gate (`task_approval`, `integration`, `blocked`, `merge_conflict`, `verification`; guards against answering a stale gate) |
+| | `--decision <action>` | | Answer the pending `task_approval`, `integration`, `conflict_resolution` or `blocked` gate without a prompt, then drive as `--non-interactive`; `merge_conflict` takes `resolve` and `abort`, `verification` only `abort`. Needs an existing session; implies `--non-interactive`. The action must be in the gate's `allowed_actions` (for `blocked`: the task's entry in `blocked[]`), else exit 2 and nothing changes. At `blocked` it acts on one task as `run --resume` would (`resume`, `retry`, `replan`, `abort`); `retry` is the explicit authorization an interrupted agent run needs |
+| | `--gate <name>` | | With `--decision`: exit 2, nothing changed, unless this is the pending gate (`task_approval`, `integration`, `blocked`, `merge_conflict`, `verification`, `conflict_resolution`; guards against answering a stale gate) |
 | | `--feedback-file <file>` | | With `--decision`: UTF-8 feedback (at most 64 KiB); required for `reject` and for `retry` at `task_approval`, optional guidance for `retry` and `replan` at `blocked` |
 | | `--task <id>` | the only blocked task | With `--decision` at the `blocked` gate: the task to answer; required when several are blocked |
 | | `--resume` | off | List blocked task threads and resume / retry / replan / abort one, or `suspend` to leave it untouched (`replan` revises the plan and keeps unchanged finished tasks; see `faber help gates`); with several environment-blocked tasks, also *Resume all*. `run` exits 1 when tests cannot run |
@@ -83,14 +83,16 @@ run on your machine, *sandbox* commands inside the Workshop, *any* in either. Mu
 | `stop` | Exit | Meaning |
 | --- | --- | --- |
 | `finished` | 0 | Session completed; the integration branch is at the verified commit |
-| `gate` | 10 | Waiting at a gate; `gate.name` is `task_approval`, `integration`, `merge_conflict` or `verification` |
+| `gate` | 10 | Waiting at a gate; `gate.name` is `task_approval`, `integration`, `merge_conflict`, `verification` or `conflict_resolution` |
 | `blocked` | 11 | Tasks are blocked; answer one with `run --decision <action> --gate blocked [--task <id>]` or `run --resume` |
 | `environment` | 12 | Tests cannot run; fix the environment, then `run --decision resume --gate blocked` or `run --resume` |
 | `aborted` | 13 | The session was aborted |
 | (none) | 1 / 2 | Error / usage error (no JSON); a rejected `--decision` is a usage error |
 
-`gate.headless` is true for `task_approval` and `integration`; `merge_conflict` and `verification`
-accept only `--decision abort`; anything else needs an interactive `run`. At `blocked` and `environment` stops `gate` is
+`gate.headless` is true for `task_approval`, `integration` and `conflict_resolution` (whose payload
+has the task, `kind`, files, failed `problems`, test `outcome` and `diff`); `merge_conflict`
+accepts only `--decision resolve` (when listed) and `abort`, `verification` only `abort`; anything
+else needs an interactive `run`. At `blocked` and `environment` stops `gate` is
 null and `blocked` lists each paused task (`task_id`, `node`, `recovery`, `allowed_actions`,
 redacted `reason`); `--decision` answers one of them (`sync-base` stays a separate command). `gate.payload`
 holds the plan and test plans (with `plan_diagnostics`) for `task_approval`, and the branch,

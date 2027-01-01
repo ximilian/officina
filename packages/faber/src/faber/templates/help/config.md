@@ -28,6 +28,7 @@ limits:
   max_fan_out: 3                     # hard ceiling of 3
   max_build_retries: 3               # up to 3 automatic retries after the initial build, shared by verification and review
   max_reconcile_retries: 3
+  max_resolution_retries: 3          # rejected conflict resolutions the agent may redo
   max_build_iterations: 80           # model turns per builder run (one run owns a whole task)
   max_build_tool_calls: 150          # total executed tool calls per builder run
   max_build_active_seconds: 1500     # wall-clock cap per builder run

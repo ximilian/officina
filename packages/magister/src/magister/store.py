@@ -22,6 +22,7 @@ class Status(StrEnum):
     PLAN_REVIEW = "plan_review"
     BLOCKED = "blocked"
     ENVIRONMENT = "environment"
+    CONFLICT_REVIEW = "conflict_review"
     INTEGRATION = "integration"
     PR_OPEN = "pr_open"
     ADDRESSING = "addressing"
@@ -36,6 +37,7 @@ ACTIVE = frozenset(
         Status.PLAN_REVIEW,
         Status.BLOCKED,
         Status.ENVIRONMENT,
+        Status.CONFLICT_REVIEW,
         Status.INTEGRATION,
     }
 )

@@ -13,7 +13,8 @@ who sent it, whether they are an approver, and which ticket the thread belongs t
 | Message | What you do |
 | --- | --- |
 | `run <ticket> [--restart]` | Intake check, then `start_session` (skill: faber-driver) |
-| `approve` / `reject <reason>` / `abort` | `decide_plan` at the plan gate; `abort_session` elsewhere |
+| `approve` / `reject <reason>` / `abort` | `decide_plan` at the plan gate; `decide_resolution` while a conflict resolution is under review; `abort_session` elsewhere |
+| `resolve [instructions]` | `resolve_conflict` at a merge conflict |
 | `retry [task] <guidance>` / `resume [task]` / `replan <guidance>` | `resume_blocked` |
 | `diagnose` | `diagnose` |
 | `address-pr <ticket>` | `address_pr` (skill: review-fix-driver) |

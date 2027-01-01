@@ -7,6 +7,7 @@ from langgraph.graph.state import CompiledStateGraph
 
 from faber.graph.master_graph import (
     GATE_BLOCKED_TASKS,
+    GATE_CONFLICT_RESOLUTION,
     GATE_DECISION_FIELD,
     GATE_INTEGRATION,
     GATE_MERGE_CONFLICT,
@@ -39,6 +40,7 @@ def build_graphs(
 
 __all__ = [
     "GATE_BLOCKED_TASKS",
+    "GATE_CONFLICT_RESOLUTION",
     "GATE_DECISION_FIELD",
     "GATE_INTEGRATION",
     "GATE_MERGE_CONFLICT",

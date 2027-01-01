@@ -210,6 +210,8 @@ class LimitsConfig(_Strict):
     # Builds that the deterministic checks or the reviewer may send back.
     max_build_retries: int = Field(default=3, ge=1)
     max_reconcile_retries: int = Field(default=3, ge=1)
+    # Rejected conflict resolutions the agent may redo.
+    max_resolution_retries: int = Field(default=3, ge=0)
     max_coding_tool_calls: int = Field(default=60, ge=1, le=500)
     # The builder owns a whole task (tests, code, refactor) in one run, so it
     # gets its own, larger ceilings than the single-purpose coding agents.

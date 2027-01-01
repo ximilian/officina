@@ -495,11 +495,24 @@ def _ask_task_approval(
 
 
 def _conflict_panel(state: MasterState) -> tuple[Panel, list[str]]:
+    from faber.graph.master_graph import resolvable
     from faber.state import RecoveryKind
 
     conflict = state.merge_conflict
     files = ", ".join(conflict.files) if conflict and conflict.files else "-"
     recovery = state.recovery
+    if recovery is not None and (
+        recovery.resume_node in ("resolution_agent", "verify_resolution")
+    ):
+        body = (
+            f"Step: {recovery.resume_node}\n"
+            f"Worktree: {state.integration_path}\n"
+            f"{conflict.details if conflict else ''}\n\n"
+            "Resolve runs that step again."
+        )
+        return Panel(
+            body, title="Conflict resolution paused", border_style="red"
+        ), ["resolve", "abort"]
     if recovery is not None and (
         recovery.kind is RecoveryKind.UNCERTAIN_OPERATION
     ):
@@ -553,9 +566,13 @@ def _conflict_panel(state: MasterState) -> tuple[Panel, list[str]]:
         f"{howto}\n"
         "then choose resume."
     )
+    choices = ["resume", "abort"]
+    if resolvable(state):
+        body += "\n\nOr choose resolve to review a fix proposed by an agent."
+        choices.insert(1, "resolve")
     return Panel(
         body, title="Merge / integration conflict", border_style="red"
-    ), ["resume", "abort"]
+    ), choices
 
 
 def _ask_merge_conflict(state: MasterState) -> HumanDecision | None:
@@ -630,16 +647,51 @@ def _ask_verification(state: MasterState) -> HumanDecision | None:
     return HumanDecision(action=action) if action else None
 
 
+def _ask_resolution(state: MasterState) -> HumanDecision | None:
+
+    from faber.graph import GATE_CONFLICT_RESOLUTION
+    from faber.state import HumanDecision
+
+    result = state.latest_test_result
+    lines = [
+        f"Worktree: {state.integration_path}",
+        f"Unit tests: {result.outcome if result else 'not run'}",
+        *state.resolution_problems,
+    ]
+    console.print(
+        Panel(
+            Text("\n".join(lines)),
+            title="Proposed conflict resolution",
+            border_style="yellow",
+        )
+    )
+    console.print(Panel(Text(state.resolution_diff or "(no diff)")))
+    action = _select_action(
+        "Action:", _gate_actions(GATE_CONFLICT_RESOLUTION, state)
+    )
+    if not action:
+        return None
+    feedback = ""
+    if action == "reject":
+        feedback = _ask_feedback("Feedback for the agent:")
+        if feedback is None:
+            return None
+    return HumanDecision(action=action, feedback=feedback)
+
+
 def _ask_gate(
     node: str, state: MasterState, usage: str = ""
 ) -> HumanDecision | None:
     from faber.graph import (
+        GATE_CONFLICT_RESOLUTION,
         GATE_INTEGRATION,
         GATE_MERGE_CONFLICT,
         GATE_TASK_APPROVAL,
         GATE_VERIFICATION,
     )
 
+    if node == GATE_CONFLICT_RESOLUTION:
+        return _ask_resolution(state)
     if node == GATE_TASK_APPROVAL:
         return _ask_task_approval(state, usage=usage)
     if node == GATE_MERGE_CONFLICT:
@@ -666,6 +718,7 @@ _MAX_DETAIL_CHARS = 4000
 def _gate_name(node: str) -> str:
     from faber.graph import (
         GATE_BLOCKED_TASKS,
+        GATE_CONFLICT_RESOLUTION,
         GATE_INTEGRATION,
         GATE_MERGE_CONFLICT,
         GATE_TASK_APPROVAL,
@@ -673,6 +726,7 @@ def _gate_name(node: str) -> str:
     )
 
     return {
+        GATE_CONFLICT_RESOLUTION: "conflict_resolution",
         GATE_TASK_APPROVAL: "task_approval",
         GATE_INTEGRATION: "integration",
         GATE_MERGE_CONFLICT: "merge_conflict",
@@ -682,20 +736,30 @@ def _gate_name(node: str) -> str:
 
 
 def _headless_gates() -> tuple[str, ...]:
-    from faber.graph import GATE_INTEGRATION, GATE_TASK_APPROVAL
+    from faber.graph import (
+        GATE_CONFLICT_RESOLUTION,
+        GATE_INTEGRATION,
+        GATE_TASK_APPROVAL,
+    )
 
-    return (GATE_TASK_APPROVAL, GATE_INTEGRATION)
+    return (GATE_TASK_APPROVAL, GATE_INTEGRATION, GATE_CONFLICT_RESOLUTION)
 
 
 def _gate_actions(node: str, state: MasterState) -> list[str]:
     """Actions a gate accepts; shared by the prompts and the headless path."""
     from faber.graph import (
+        GATE_CONFLICT_RESOLUTION,
         GATE_INTEGRATION,
         GATE_MERGE_CONFLICT,
         GATE_TASK_APPROVAL,
         GATE_VERIFICATION,
     )
 
+    if node == GATE_CONFLICT_RESOLUTION:
+        actions = [] if state.resolution_problems else ["approve"]
+        if state.resolution_can_retry:
+            actions.append("reject")
+        return [*actions, "abort"]
     if node == GATE_TASK_APPROVAL:
         if state.plan is None:
             return ["retry", "abort"]
@@ -730,6 +794,7 @@ def _stop_kind(state: MasterState, pending: tuple[str, ...]) -> str:
 def _gate_payload(rt: Runtime, state: MasterState, node: str) -> dict[str, Any]:
     from faber.doctor import redact
     from faber.graph import (
+        GATE_CONFLICT_RESOLUTION,
         GATE_INTEGRATION,
         GATE_MERGE_CONFLICT,
         GATE_TASK_APPROVAL,
@@ -737,6 +802,19 @@ def _gate_payload(rt: Runtime, state: MasterState, node: str) -> dict[str, Any]:
 
     def text(value: str) -> str:
         return redact(value, rt.config, rt.paths.root)[-_MAX_DETAIL_CHARS:]
+
+    if node == GATE_CONFLICT_RESOLUTION:
+        target = state.resolution_target
+        result = state.latest_test_result
+        return {
+            "worktree": state.integration_path,
+            "task_id": target.task_id if target else "",
+            "kind": target.kind if target else "",
+            "files": list(target.files) if target else [],
+            "problems": [text(p) for p in state.resolution_problems],
+            "outcome": str(result.outcome) if result else "",
+            "diff": text(state.resolution_diff),
+        }
 
     if node == GATE_TASK_APPROVAL:
         return {
@@ -917,14 +995,21 @@ def _apply_headless_decision(
         )
     if node in _headless_gates():
         allowed = _gate_actions(node, state)
-    elif node in GATE_DECISION_FIELD and action == "abort":
-        # Giving up needs no worktree access, unlike resume and retry.
-        allowed = ["abort"]
+    elif node in GATE_DECISION_FIELD and (
+        action == "abort" or _gate_name(node) == "merge_conflict"
+    ):
+        # resume and retry need someone in the worktree; these two do not.
+        allowed = [
+            a for a in _gate_actions(node, state) if a in ("resolve", "abort")
+        ]
+        if "abort" not in allowed:
+            allowed.append("abort")
     else:
         raise typer.BadParameter(
             f"no headless gate is pending (at {node or 'finished'}); "
-            "only task_approval, integration and blocked accept --decision, "
-            "merge_conflict and verification only abort"
+            "only task_approval, integration, conflict_resolution and blocked "
+            "accept --decision, merge_conflict only resolve and abort, "
+            "verification only abort"
         )
     if action not in allowed:
         raise typer.BadParameter(
@@ -1415,7 +1500,8 @@ def run(
         Path | None,
         typer.Option(
             "--feedback-file",
-            help="With --decision reject|retry|replan: file with the feedback.",
+            help="With --decision reject|retry|replan|resolve: file with the "
+            "feedback.",
         ),
     ] = None,
     task: Annotated[

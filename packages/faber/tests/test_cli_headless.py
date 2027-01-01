@@ -14,6 +14,7 @@ from faber.paths import ProjectPaths
 from faber.session import master_config
 from faber.state import ArchitecturePlan, TestPlan
 from tests.test_cli_workshop import _cli_suite
+from tests.test_master_graph import _conflicting_builds, _keep_both_sides
 
 runner = CliRunner()
 SECRET = "sk-headless-secret-value-0123456789"
@@ -152,6 +153,32 @@ def test_interactive_gates_accept_only_abort(
     result = _decide("abort", "hl", "--gate", gate)
     assert result.exit_code == 13, result.output
     assert _doc(result)["stop"] == "aborted"
+
+
+def test_conflict_is_resolved_and_reviewed_headlessly(
+    headless: ProjectPaths, fake_suite
+) -> None:
+    fake_suite.ops = ("add", "mul")
+    _conflicting_builds(fake_suite)
+    _keep_both_sides(fake_suite)
+    _start()
+    stopped = _doc(_decide("approve"))["gate"]
+    assert stopped["name"] == "merge_conflict"
+    assert stopped["allowed_actions"] == ["resume", "resolve", "abort"]
+    assert "calc/registry.py" in stopped["payload"]["hunks"]
+    assert _decide("resume").exit_code == 2
+
+    result = _decide("resolve")
+    assert result.exit_code == 10, result.output
+    gate = _doc(result)["gate"]
+    assert gate["name"] == "conflict_resolution" and gate["headless"] is True
+    assert gate["allowed_actions"] == ["approve", "reject", "abort"]
+    assert gate["payload"]["outcome"] == "passed"
+    assert "VERSION" in gate["payload"]["diff"]
+
+    result = _decide("approve", "hl", "--gate", "conflict_resolution")
+    assert result.exit_code == 10, result.output
+    assert _doc(result)["gate"]["name"] == "integration"
 
 
 def test_reject_reruns_architect_with_feedback(

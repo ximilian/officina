@@ -185,6 +185,13 @@ class AgentSuite(Protocol):
         audit: AuditHook | None = None,
     ) -> AgentRun: ...
 
+    def resolution(
+        self,
+        instruction: str,
+        config: RunnableConfig,
+        audit: AuditHook | None = None,
+    ) -> AgentRun: ...
+
     def technical_writer(
         self,
         plan: ArchitecturePlan,
@@ -482,6 +489,22 @@ class LLMAgentSuite:
             instruction,
             config,
             Activity("🩹", "Reconciling integration seams"),
+        )
+
+    def resolution(
+        self,
+        instruction: str,
+        config: RunnableConfig,
+        audit: AuditHook | None = None,
+    ) -> AgentRun:
+        # Same model, tools and system prompt as reconciliation.
+        return self._work(
+            AgentName.RECONCILIATION,
+            Role.RECONCILIATION,
+            audit,
+            instruction,
+            config,
+            Activity("🩹", "Proposing a conflict resolution"),
         )
 
     def technical_writer(

@@ -36,6 +36,7 @@ GateName = Literal[
     "blocked",
     "merge_conflict",
     "verification",
+    "conflict_resolution",
 ]
 
 

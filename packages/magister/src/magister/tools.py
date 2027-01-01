@@ -111,6 +111,19 @@ def build_tools(magister: Magister, event: ChatEvent) -> list[BaseTool]:
             event, ticket(ticket_id), action, task_id
         )
 
+    def resolve_conflict(ticket_id: str | None = None) -> dict[str, Any]:
+        """Ask Faber to propose a fix for the merge conflict, following the
+        sender's instructions.
+        """
+        return magister.resolve_conflict(event, ticket(ticket_id))
+
+    def decide_resolution(
+        action: Literal["approve", "reject", "abort"],
+        ticket_id: str | None = None,
+    ) -> dict[str, Any]:
+        """Answer the review of a proposed conflict resolution."""
+        return magister.decide_resolution(event, ticket(ticket_id), action)
+
     def abort_session(ticket_id: str | None = None) -> dict[str, Any]:
         """Abort the session at a gate or abort its blocked tasks."""
         return magister.abort(event, ticket(ticket_id))
@@ -146,6 +159,8 @@ def build_tools(magister: Magister, event: ChatEvent) -> list[BaseTool]:
         decide_plan,
         resume_blocked,
         abort_session,
+        resolve_conflict,
+        decide_resolution,
         diagnose,
         finalize_integration,
         address_pr,

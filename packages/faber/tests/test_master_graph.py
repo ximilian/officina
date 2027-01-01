@@ -14,6 +14,7 @@ from faber.config import load_config
 from faber.drivers.go_driver import GoToolchainError
 from faber.graph import (
     GATE_BLOCKED_TASKS,
+    GATE_CONFLICT_RESOLUTION,
     GATE_INTEGRATION,
     GATE_MERGE_CONFLICT,
     GATE_TASK_APPROVAL,
@@ -877,6 +878,145 @@ def test_reconciliation_pauses_when_the_failing_test_belongs_to_an_unmerged_task
     # The pre-existing test passed on the base branch, so setup accepted it.
     assert paused.setup_baseline is not None
     assert paused.setup_baseline.outcome is TestOutcome.PASSED
+
+
+def _decide(graphs, field: str, action: str, feedback: str = "") -> tuple:
+    apply_gate_decision(
+        graphs, SESSION, field, HumanDecision(action=action, feedback=feedback)
+    )
+    return tuple(continue_master(graphs, SESSION).next)
+
+
+def _conflicting_builds(fake_suite: FakeSuite) -> None:
+    """Both tasks define VERSION in the shared registry: a real conflict."""
+    original = fake_suite.builder
+
+    def build(task, contracts, plan, feedback, config, audit=None):
+        run = original(task, contracts, plan, feedback, config, audit)
+        tree = Path(config["configurable"]["worktree_path"])
+        content = (tree / "calc/registry.py").read_text()
+        invoke_tool(
+            "write_whole_file",
+            config,
+            filepath="calc/registry.py",
+            content=f'{content}\nVERSION = "{task.task_id}"\n',
+        )
+        return run
+
+    fake_suite.builder = build  # type: ignore[method-assign]
+
+
+def _keep_both_sides(fake_suite: FakeSuite) -> list[str]:
+    instructions: list[str] = []
+
+    def resolve(instruction, config, audit=None):
+        instructions.append(instruction)
+        tree = Path(config["configurable"]["worktree_path"])
+        lines = (tree / "calc/registry.py").read_text().splitlines()
+        markers = ("<<<<<<<", "=======", ">>>>>>>")
+        content = "\n".join(
+            line for line in lines if not line.startswith(markers)
+        )
+        invoke_tool(
+            "write_whole_file",
+            config,
+            filepath="calc/registry.py",
+            content=content + "\n",
+        )
+        return AgentRun(output=None)
+
+    fake_suite.resolution = resolve  # type: ignore[method-assign]
+    return instructions
+
+
+def test_file_conflict_resolution_is_reviewed_before_it_is_committed(
+    runtime: Runtime, saver: SqliteSaver, fake_suite: FakeSuite
+) -> None:
+    graphs = build_graphs(runtime, saver)
+    _conflicting_builds(fake_suite)
+    instructions = _keep_both_sides(fake_suite)
+    start_master(graphs, SESSION, "objective")
+    _approve_plan(graphs)
+
+    conflict = _state(graphs).merge_conflict
+    assert conflict is not None and conflict.kind == "file_conflict"
+    assert "<<<<<<<" in conflict.hunks["calc/registry.py"]
+    integration = Path(_state(graphs).integration_path)
+    head = git(integration, "rev-parse", "HEAD")
+
+    review = (GATE_CONFLICT_RESOLUTION,)
+    assert _decide(graphs, "conflict_decision", "resolve") == review
+    proposed = _state(graphs)
+    assert proposed.resolution_problems == []
+    assert "VERSION" in proposed.resolution_diff
+    assert git(integration, "rev-parse", "HEAD") == head
+
+    again = _decide(graphs, "resolution_decision", "reject", "keep both")
+    assert again == review
+    assert "keep both" in instructions[-1]
+    assert _state(graphs).resolution_rejects == 1
+
+    assert _decide(graphs, "resolution_decision", "approve") == (
+        GATE_INTEGRATION,
+    )
+    assert "<<<<<<<" not in (integration / "calc/registry.py").read_text()
+
+
+def test_unresolved_proposal_cannot_be_approved_and_abort_drops_the_merge(
+    runtime: Runtime, saver: SqliteSaver, fake_suite: FakeSuite
+) -> None:
+    graphs = build_graphs(runtime, saver)
+    runtime.config.limits.max_resolution_retries = 0
+    _conflicting_builds(fake_suite)
+    start_master(graphs, SESSION, "objective")
+    _approve_plan(graphs)
+    integration = Path(_state(graphs).integration_path)
+    head = git(integration, "rev-parse", "HEAD")
+
+    # The default fake agent edits nothing, so the markers stay.
+    review = (GATE_CONFLICT_RESOLUTION,)
+    assert _decide(graphs, "conflict_decision", "resolve") == review
+    proposed = _state(graphs)
+    assert "Conflict markers remain" in proposed.resolution_problems[0]
+    assert not proposed.resolution_can_retry
+
+    assert _decide(graphs, "resolution_decision", "approve") == review
+    assert _decide(graphs, "resolution_decision", "reject", "no") == review
+    assert _decide(graphs, "resolution_decision", "abort") == ()
+    assert _state(graphs).phase is MasterPhase.ABORTED
+    assert git(integration, "rev-parse", "HEAD") == head
+    assert not git(integration, "status", "--porcelain").strip()
+
+
+def test_interrupted_resolution_is_retried_by_resolving_again(
+    runtime: Runtime, saver: SqliteSaver, fake_suite: FakeSuite
+) -> None:
+    graphs = build_graphs(runtime, saver)
+    _conflicting_builds(fake_suite)
+    instructions = _keep_both_sides(fake_suite)
+    working = fake_suite.resolution
+    fail_once = [True]
+
+    def flaky(instruction, config, audit=None):
+        if fail_once.pop() if fail_once else False:
+            raise TimeoutError("provider timed out")
+        return working(instruction, config, audit)
+
+    fake_suite.resolution = flaky  # type: ignore[method-assign]
+    start_master(graphs, SESSION, "objective")
+    _approve_plan(graphs)
+
+    assert _decide(graphs, "conflict_decision", "resolve") == (
+        GATE_MERGE_CONFLICT,
+    )
+    paused = _state(graphs)
+    assert paused.recovery is not None
+    assert paused.recovery.resume_node == "resolution_agent"
+    assert not instructions
+
+    assert _decide(graphs, "conflict_decision", "resolve") == (
+        GATE_CONFLICT_RESOLUTION,
+    )
 
 
 def test_conflict_hunks_keep_only_bounded_marked_regions(
