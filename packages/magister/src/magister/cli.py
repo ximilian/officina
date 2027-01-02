@@ -12,7 +12,8 @@ import typer
 
 import pacta
 from magister import config as config_mod
-from magister import version_string
+from magister import version_string, views
+from pacta import ui
 
 app = typer.Typer(
     no_args_is_help=True,
@@ -87,8 +88,11 @@ def check(config: ConfigOpt = Path("magister.yaml")) -> None:
     except SandboxError as error:
         typer.echo(f"sandbox: {error}", err=True)
         raise typer.Exit(1) from None
-    for tool, version in versions.items():
-        typer.echo(f"{tool}: {version}")
+    if ui.interactive():
+        views.print_versions(versions)
+    else:
+        for tool, version in versions.items():
+            typer.echo(f"{tool}: {version}")
     if "missing" in versions.values():
         raise typer.Exit(1)
 
@@ -101,19 +105,22 @@ def sessions(config: ConfigOpt = Path("magister.yaml")) -> None:
 
     cfg = _load(config)
     store = Store(Workspace(cfg.project.clone).db_path)
-    for s in store.all():
-        typer.echo(
-            json.dumps(
-                {
-                    "ticket_id": s.ticket_id,
-                    "session_id": s.session_id,
-                    "status": str(s.status),
-                    "pr_branch": s.pr_branch,
-                    "pr_url": s.pr_url,
-                    "updated_at": s.updated_at,
-                }
-            )
-        )
+    found = [
+        {
+            "ticket_id": s.ticket_id,
+            "session_id": s.session_id,
+            "status": str(s.status),
+            "pr_branch": s.pr_branch,
+            "pr_url": s.pr_url,
+            "updated_at": s.updated_at,
+        }
+        for s in store.all()
+    ]
+    if ui.interactive():
+        views.print_sessions(found)
+        return
+    for item in found:
+        typer.echo(json.dumps(item))
 
 
 TicketArg = Annotated[str, typer.Argument(help="Ticket id, e.g. PROJ-123")]
@@ -139,9 +146,11 @@ def status(
     if found is None:
         typer.echo(f"{ticket} has no Faber session", err=True)
         raise typer.Exit(1)
-    typer.echo(
-        json.dumps(status_brief(found.model_dump(mode="json", by_alias=True)))
-    )
+    brief = status_brief(found.model_dump(mode="json", by_alias=True))
+    if ui.interactive():
+        views.print_status(ticket, brief)
+        return
+    typer.echo(json.dumps(brief))
 
 
 @app.command("logs")
@@ -199,14 +208,20 @@ def help_command(
     """Show the user guide, a help topic or a command's usage."""
     from magister.helptopics import OVERVIEW, TOPICS, topic_list, topic_text
 
+    def show(text: str) -> None:
+        if ui.interactive():
+            ui.render_document(ui.console(), text)
+        else:
+            typer.echo(text)
+
     words = topic or []
     if not words:
-        typer.echo(topic_text(OVERVIEW))
+        show(topic_text(OVERVIEW))
         typer.echo("Help topics (magister help <topic>):\n")
         typer.echo(topic_list())
         return
     if len(words) == 1 and words[0] in TOPICS:
-        typer.echo(topic_text(words[0]))
+        show(topic_text(words[0]))
         return
     root = ctx.find_root().command
     command = root

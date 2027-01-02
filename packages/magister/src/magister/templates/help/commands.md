@@ -32,12 +32,15 @@ or the `MAGISTER_CONFIG` environment variable).
 | `version` | | | Print the version and, when known, the commit (`<version>.<commit>`) |
 | `serve` | `-c, --config <file>` | `magister.yaml` | Log the version, take the clone's lock, recover interrupted work, then poll chat every `limits.poll_seconds` and handle `@magister` commands until stopped. Reads the chat, tracker, forge and LLM secrets (`magister help deploy`) |
 | `check` | `-c, --config <file>` | `magister.yaml` | Validate the config and print `faber: <version>` from `faber --version` in the sandbox; exit 1 if the config is invalid, the sandbox is unreachable or Faber is missing |
-| `sessions` | `-c, --config <file>` | `magister.yaml` | Print the sessions in `magister.db` as JSON lines (`ticket_id`, `session_id`, `status`, `pr_branch`, `pr_url`, `updated_at`) |
-| `status` | `<ticket>`, `-c, --config <file>` | `magister.yaml` | Run `faber status --json` in the sandbox and print the redacted summary; works while a run is in progress |
+| `sessions` | `-c, --config <file>` | `magister.yaml` | Print the sessions in `magister.db`: a table on a terminal, otherwise JSON lines (`ticket_id`, `session_id`, `status`, `pr_branch`, `pr_url`, `updated_at`) |
+| `status` | `<ticket>`, `-c, --config <file>` | `magister.yaml` | Run `faber status --json` in the sandbox and print the redacted summary (tables on a terminal, otherwise JSON); works while a run is in progress |
 | `logs` | `<ticket>`, `-c, --config <file>` | `magister.yaml` | Print the stderr of the ticket's `faber run` and `review-fix` runs, kept 30 days in the private state dir |
 | `logs` | `-f, --follow` | off | Keep printing new output until interrupted |
 | `logs` | `--events` | off | Show Faber's telemetry spans instead (needs `telemetry.enabled`); a span appears when it ends |
 | `schema export` | `[directory]` | `contracts` | Write the Pacta JSON Schema (`schema/*.schema.json`) and fixtures (`fixtures/*.json`) into the directory; `make schema` uses `packages/pacta` |
 | `help` | `[topic or command...]` | overview | Show this guide; a topic name shows that topic, a command name its `--help` |
+
+On a terminal, `check`, `sessions`, `status` and `help` use Faber's tables, panels and Markdown
+rendering; piped or redirected output is plain.
 
 Exit codes: `0` success, `1` an expected error (configuration, sandbox), `2` invalid usage.

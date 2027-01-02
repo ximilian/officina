@@ -33,7 +33,7 @@ make schema      # re-export packages/pacta/{schema,fixtures} after changing a m
 
 | Path | Package | Role |
 | --- | --- | --- |
-| `packages/pacta` | `officina-pacta` (`pacta`) | Shared JSON contracts; depends on Pydantic only |
+| `packages/pacta` | `officina-pacta` (`pacta`) | Shared JSON contracts (Pydantic) and CLI look (`pacta.ui`, Rich) |
 | `packages/faber` | `officina-faber` (`faber`) | Sandbox: TDD pipeline and `faber review-fix` |
 | `packages/magister` | `officina-magister` (`magister`) | Host: chat/tracker/forge orchestrator |
 

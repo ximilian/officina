@@ -21,7 +21,6 @@ from faber import (
 )
 from faber.cli import app
 from faber.config import load_config
-from faber.docs import extract_mermaid, render_document
 from faber.git import describe_revision
 from faber.graph.runtime import HaltRegistry
 from faber.helptopics import OVERVIEW, TOPICS, topic_text
@@ -51,6 +50,7 @@ from faber.workshop import (
     sandbox_uri,
 )
 from faber.worktree import WorktreeManager, WorktreeSafetyError
+from pacta.ui import extract_mermaid, render_document
 from tests.conftest import NoEngines as _NoEngines
 from tests.conftest import cli_suite as _cli_suite
 from tests.conftest import git, script_architect

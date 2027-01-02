@@ -9,7 +9,7 @@ faberflow; its review fixer was a separate tool and is now `faber review-fix`.
 | --- | --- | --- | --- |
 | [`faber`](packages/faber/README.md) | `officina-faber` | sandbox (and host for `init` / `bootstrap`) | TDD pipeline, `faber review-fix`; `faber help` |
 | [`magister`](packages/magister/README.md) | `officina-magister` | host | Mattermost/Jira/Vikunja/GitHub/Forgejo orchestrator; `magister help` |
-| [`pacta`](packages/pacta/README.md) | `officina-pacta` | both | Shared JSON contracts (Pydantic only), schemas and fixtures |
+| [`pacta`](packages/pacta/README.md) | `officina-pacta` | both | Shared JSON contracts, schemas, fixtures and the CLI look |
 
 All packages share one version and the GPL-3.0-or-later [license](LICENSE).
 

@@ -60,25 +60,6 @@ app = typer.Typer(
 console = Console(highlight=False)
 err_console = Console(stderr=True, highlight=False)
 
-# The enums are StrEnums, so plain string keys match their members.
-_STATUS_STYLE = {
-    "pending": "dim",
-    "running": "cyan",
-    "blocked": "yellow",
-    "completed": "green",
-    "failed": "red",
-}
-_PHASE_STYLE = {
-    "planning": "cyan",
-    "awaiting_approval": "yellow",
-    "executing": "cyan",
-    "reconciling": "cyan",
-    "documenting": "cyan",
-    "awaiting_integration": "magenta",
-    "completed": "green",
-    "aborted": "red",
-}
-
 SessionOpt = Annotated[
     str | None,
     typer.Option(
@@ -1646,6 +1627,7 @@ def _print_tasks(graphs: Graphs, state: MasterState) -> None:
     from faber.audit import task_usage
     from faber.graph import thread_config
     from faber.state import TDDTaskState
+    from pacta import ui
 
     rt = graphs.runtime
     show_usage = bool(rt and rt.config.llm.show_usage)
@@ -1669,7 +1651,7 @@ def _print_tasks(graphs: Graphs, state: MasterState) -> None:
             child = TDDTaskState.model_validate(snapshot.values)
             node = snapshot.next[0] if snapshot.next else "done"
             retries = f"{child.build_retries}/{child.reviews_used}"
-        style = _STATUS_STYLE.get(record.status, "")
+        style = ui.TASK_STYLE.get(record.status, "")
         usage_col: tuple[str, ...] = ()
         if show_usage:
             usage_str = task_usage(
@@ -1883,6 +1865,8 @@ def _format_session_tasks(item: SessionSummary) -> str:
 
 
 def _print_sessions(items: list[SessionSummary]) -> None:
+    from pacta import ui
+
     table = Table(title="Sessions")
     for column in ("Session", "Phase", "Active node", "Tasks", "Objective"):
         table.add_column(column)
@@ -1890,7 +1874,7 @@ def _print_sessions(items: list[SessionSummary]) -> None:
         name = (
             f"[bold]{item.session_id} *[/]" if item.current else item.session_id
         )
-        style = _PHASE_STYLE.get(item.phase, "")
+        style = ui.PHASE_STYLE.get(item.phase, "")
         objective = " ".join(item.objective.split())[:80]
         table.add_row(
             name,
@@ -2089,7 +2073,7 @@ def docs(
     ] = False,
 ) -> None:
     """\\[sandbox] Render the architecture document and diagrams."""
-    from faber.docs import render_document
+    from pacta.ui import render_document
 
     paths = ProjectPaths.discover()
     target = paths.architecture_doc
@@ -2517,7 +2501,7 @@ def help_command(
     ] = None,
 ) -> None:
     """\\[any] Show the user guide, a help topic or a command's usage."""
-    from faber.docs import render_document
+    from pacta.ui import render_document
 
     words = topic or []
     if not words:

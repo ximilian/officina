@@ -235,7 +235,7 @@ Pause causes and what `resume` / `retry` do at each gate are in `faber help gate
 | **CLI** | |
 | `cli.py`, `progress.py`, `completion.py` | Typer commands, live activity display, Tab completion (keep these free of heavy top-level imports) |
 | `workshop.py`, `scaffold.py` | Host bootstrap against the `workshop` CLI; `init` writes Faber's own files only |
-| `docs.py`, `helptopics.py`, `prompts.py` | Doc rendering, help registry, prompt loading |
+| `helptopics.py`, `prompts.py` | Help registry, prompt loading |
 
 ## Design principles
 

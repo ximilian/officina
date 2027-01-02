@@ -1,7 +1,9 @@
 # officina-pacta
 
 Pacta (Latin: "agreements") holds the JSON documents that Magister (host) and Faber (sandbox)
-exchange. It depends on Pydantic only, so both sides can install it without importing each other.
+exchange. It depends only on Pydantic and Rich, so both sides can install it without importing each
+other. `pacta.ui` holds the terminal styles and rendering shared by both command lines; it is not part
+of the contract and `import pacta` does not load it.
 
 | Document | Written by | Read by | Model |
 | --- | --- | --- | --- |

@@ -2,7 +2,7 @@
 
 Magister talks to Faber only through command lines run with `workshop exec` in the project mount
 (`/project`) and the JSON they print. It never imports Faber; the shared document models are in
-the `officina-pacta` package, which depends on Pydantic only.
+the `officina-pacta` package, whose contracts use Pydantic only.
 
 ## Faber's headless CLI
 
