@@ -89,6 +89,25 @@ def test_infrastructure_failures() -> None:
     assert PROFILE.classify(1, "boom") is TestOutcome.RUNTIME_ERROR
 
 
+def test_agp_license_warning_does_not_hide_a_compile_error() -> None:
+    warning = (
+        "Warning: License for package Android SDK Platform-Tools "
+        "not accepted.\n"
+    )
+    assert (
+        PROFILE.classify(1, warning + COMPILE) is TestOutcome.COMPILATION_ERROR
+    )
+    blocking = "Failed to install the following Android SDK packages\n"
+    assert PROFILE.classify(1, warning + blocking) is TestOutcome.INFRA_ERROR
+
+
+def test_agp_packaging_task_is_not_a_test_run() -> None:
+    output = (
+        "> Task :app:packageDebugUnitTestForUnitTest UP-TO-DATE\n" + COMPILE
+    )
+    assert PROFILE.failed_before_tests(1, output)
+
+
 DAEMON_RETRY = """\
 e: The daemon has terminated unexpectedly on startup attempt #1 with error code: 0. The daemon process output:
     1. Kotlin compile daemon is ready

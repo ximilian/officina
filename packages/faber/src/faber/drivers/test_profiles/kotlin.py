@@ -36,6 +36,11 @@ _COMPILE = re.compile(
 _DAEMON_RETRY = re.compile(
     r"The daemon has terminated unexpectedly on startup attempt #\d+"
 )
+# AGP prints this for optional packages (e.g. platform-tools) on builds that
+# go on to compile; a blocking license failure is reported separately.
+_LICENSE_WARNING = re.compile(
+    r"^Warning: License for package .* not accepted\.$", re.MULTILINE
+)
 # The toolchain failed before or around the tests: fix the environment.
 _INFRA = re.compile(
     r"SDK location not found|ANDROID_HOME|"
@@ -128,6 +133,9 @@ def _ran_tests(output: str) -> bool:
         task = match["path"].rsplit(":", 1)[-1]
         if match["status"] in ("NO-SOURCE", "SKIPPED"):
             continue
+        # AGP packaging tasks such as `packageDebugUnitTestForUnitTest`.
+        if task.endswith("ForUnitTest"):
+            continue
         if task == "test" or re.fullmatch(r"test\w*UnitTest|\w*Test", task):
             ran.append(task)
     # `test` is a lifecycle task in Android modules and prints even when the
@@ -188,7 +196,7 @@ class KotlinTestProfile(TestProfile):
         # Test failures are reported by tasks that compiled fine, and the
         # infrastructure patterns would also match a failing test's own text.
         if not failures:
-            if _INFRA.search(output):
+            if _INFRA.search(_LICENSE_WARNING.sub("", output)):
                 return TestOutcome.INFRA_ERROR
             if _COMPILE.search(output):
                 return TestOutcome.COMPILATION_ERROR
