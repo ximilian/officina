@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.1.2](https://github.com/ximilian/officina/compare/officina-v0.1.1...officina-v0.1.2) (2027-01-02)
+
+
+### Features
+
+* **faber, magister:** enhance gate handling to support abort for merge_conflict and verification ([4c2173e](https://github.com/ximilian/officina/commit/4c2173ebf6091b00bccf97b406370ef73d49b19f))
+* **faber, magister:** enhance merge conflict handling to support resume action for paused steps ([08a6297](https://github.com/ximilian/officina/commit/08a6297174d3d1101e61773eb8e69349daea6a07))
+* **faber:** add conflict resolution process and related commands ([895ec2c](https://github.com/ximilian/officina/commit/895ec2c7751753710eb14ceb8d947cde318cdcc2))
+* **faber:** add replan action for handling failed setups and update documentation ([ee91b93](https://github.com/ximilian/officina/commit/ee91b93923bf8ee2926e5fda4dd87454d74d0a26))
+* **faber:** enhance conflict resolution process and improve diff handling ([f8beca3](https://github.com/ximilian/officina/commit/f8beca3428fcf70cbd8bd4a5ed3a2d6269adeacc))
+* **graph, state, operations:** enhance merge conflict handling with detailed hunks and conflict kinds ([d452c7e](https://github.com/ximilian/officina/commit/d452c7e247da201ad2b58680c845d74843815b8b))
+* **kotlin_helper:** add retry logic for transient download errors and update documentation ([ba26ed4](https://github.com/ximilian/officina/commit/ba26ed4d40226fc2231d4207a455fbc1c9143bb1))
+* **kotlin:** add handling for AGP license warnings and packaging tasks in test profile ([e11affb](https://github.com/ximilian/officina/commit/e11affb7a185d2baeb9e0592ba481d1e337b5a2b))
+* **magister, pacta:** enhance CLI output with rich terminal views and improve documentation ([eecaa2c](https://github.com/ximilian/officina/commit/eecaa2c306530147889cff7fa93201563a614cdf))
+* **magister:** add version command and log version info with commit details ([50369d5](https://github.com/ximilian/officina/commit/50369d5a2464fcf7a3c3fc2600a605b4b7279893))
+* **magister:** enhance commands and instructions for handling replan scenarios ([ee91b93](https://github.com/ximilian/officina/commit/ee91b93923bf8ee2926e5fda4dd87454d74d0a26))
+
 ## [0.1.1](https://github.com/ximilian/officina/compare/officina-v0.1.0...officina-v0.1.1) (2026-12-30)
 
 
