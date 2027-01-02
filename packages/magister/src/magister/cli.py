@@ -12,6 +12,7 @@ import typer
 
 import pacta
 from magister import config as config_mod
+from magister import version_string
 
 app = typer.Typer(
     no_args_is_help=True,
@@ -58,11 +59,18 @@ def serve(config: ConfigOpt = Path("magister.yaml")) -> None:
     logging.basicConfig(
         level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s"
     )
+    logging.info("magister %s", version_string())
     cfg = _load(config)
     services = daemon.build_services(cfg)
     with services.workspace.lock():
         loop = daemon.Loop(Magister(services), daemon.agent_handler(cfg))
         loop.forever(cfg.limits.poll_seconds)
+
+
+@app.command()
+def version() -> None:
+    """Print the Magister version."""
+    typer.echo(version_string())
 
 
 @app.command()

@@ -29,7 +29,8 @@ or the `MAGISTER_CONFIG` environment variable).
 
 | Command | Option / argument | Default | Effect |
 | --- | --- | --- | --- |
-| `serve` | `-c, --config <file>` | `magister.yaml` | Take the clone's lock, recover interrupted work, then poll chat every `limits.poll_seconds` and handle `@magister` commands until stopped. Reads the chat, tracker, forge and LLM secrets (`magister help deploy`) |
+| `version` | | | Print the version and, when known, the commit (`<version>.<commit>`) |
+| `serve` | `-c, --config <file>` | `magister.yaml` | Log the version, take the clone's lock, recover interrupted work, then poll chat every `limits.poll_seconds` and handle `@magister` commands until stopped. Reads the chat, tracker, forge and LLM secrets (`magister help deploy`) |
 | `check` | `-c, --config <file>` | `magister.yaml` | Validate the config and print `faber: <version>` from `faber --version` in the sandbox; exit 1 if the config is invalid, the sandbox is unreachable or Faber is missing |
 | `sessions` | `-c, --config <file>` | `magister.yaml` | Print the sessions in `magister.db` as JSON lines (`ticket_id`, `session_id`, `status`, `pr_branch`, `pr_url`, `updated_at`) |
 | `status` | `<ticket>`, `-c, --config <file>` | `magister.yaml` | Run `faber status --json` in the sandbox and print the redacted summary; works while a run is in progress |

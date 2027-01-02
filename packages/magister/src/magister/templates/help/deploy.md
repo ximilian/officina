@@ -57,6 +57,8 @@ juju exec --machine <machine> -- sudo -iu ubuntu systemctl --user enable --now m
 `~/src/officina`, installs `officina-faber` (editable, with Pacta) and `officina-magister` (with
 Pacta) as uv tools on the host, clones the project and runs `faber bootstrap`, which builds the
 Faber and Pacta wheels and installs them in the sandbox. Re-run it to upgrade.
+It records the checkout's commit, so `magister version` on the machine should match the one in the
+checkout.
 
 The machine's git remote must accept pushes from the host. Use a deploy key, or a credential helper
 configured outside the clone (the clone's config is pinned and must not hold credentials). Faber's

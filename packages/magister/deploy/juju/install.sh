@@ -14,12 +14,14 @@ officina=${OFFICINA_SRC:-$(cd "$here/../../../.." && pwd)}
 
 run() { juju exec --machine "$machine" -- sudo -iu ubuntu bash -lc "$1"; }
 
+commit=$(git -C "$officina" describe --always --dirty --exclude='*')
 tarball=$(mktemp --suffix=.tgz)
 git -C "$officina" ls-files -z --cached --others --exclude-standard |
     tar -C "$officina" --null --files-from=- -czf "$tarball"
 juju scp "$tarball" "$machine:/tmp/officina.tgz"
 rm -f "$tarball"
 run 'mkdir -p ~/src/officina && tar -C ~/src/officina -xzf /tmp/officina.tgz && rm /tmp/officina.tgz'
+run "echo '$commit' > ~/src/officina/packages/magister/src/magister/GIT_COMMIT"
 
 # Host: Magister needs only Pacta; Faber is installed editable so that
 # `faber bootstrap` builds the Faber and Pacta wheels from this checkout.
